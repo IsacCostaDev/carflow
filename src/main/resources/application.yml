@@ -1,6 +1,10 @@
 spring:
   application:
     name: carflow
+    
+  mvc:
+    problemdetails:
+      enabled: true
 
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/carflow_db}
@@ -34,3 +38,23 @@ security:
     secret: ${JWT_SECRET:404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}
     access-token-expiration-ms: 900000
     refresh-token-expiration-ms: 604800000
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, info
+  endpoint:
+    health:
+      show-details: always
+      probes:
+        enabled: true
+  info:
+    env:
+      enabled: true
+
+info:
+  app:
+    name: CarFlow API
+    description: Sistema comercial e de inteligência de estoque multi-tenant para revendas de veículos
+    version: 1.0.0

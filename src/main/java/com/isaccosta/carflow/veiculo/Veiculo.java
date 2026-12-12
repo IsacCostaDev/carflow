@@ -20,6 +20,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.TenantId;
+import org.hibernate.annotations.BatchSize;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -101,6 +102,7 @@ public class Veiculo {
     private Long version;
 
     @Builder.Default
+    @BatchSize(size = 50)
     @ManyToMany
     @JoinTable(name = "veiculo_opcionais", joinColumns = @JoinColumn(name = "veiculo_id"), inverseJoinColumns = @JoinColumn(name = "opcional_id"))
     private Set<Opcional> opcionais = new HashSet<>();

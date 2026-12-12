@@ -13,6 +13,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.transaction.PlatformTransactionManager;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -37,6 +38,9 @@ class VeiculoServiceTest {
 
     @Mock
     private OpcionalRepository opcionalRepository;
+
+    @Mock
+    private PlatformTransactionManager transactionManager;
 
     @InjectMocks
     private VeiculoService veiculoService;
@@ -152,10 +156,11 @@ class VeiculoServiceTest {
     @DisplayName("Deve lançar exceção ao tentar transição de status inválida no service")
     void shouldThrowExceptionWhenStatusTransitionIsInvalid() {
         UUID id = UUID.randomUUID();
-        Veiculo veiculo = buildVeiculoMock(); // EM_PREPARACAO
+        Veiculo veiculo = buildVeiculoMock();
+        veiculo.setStatus(StatusVeiculo.RESERVADO);
         when(veiculoRepository.findWithOpcionaisById(id)).thenReturn(Optional.of(veiculo));
 
-        assertThatThrownBy(() -> veiculoService.atualizarStatus(id, StatusVeiculo.VENDIDO))
+        assertThatThrownBy(() -> veiculoService.atualizarStatus(id, StatusVeiculo.EM_PREPARACAO))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("Transição de status inválida");
 
@@ -163,14 +168,31 @@ class VeiculoServiceTest {
     }
 
     @Test
-    @DisplayName("Deve listar catálogo público com status DISPONIVEL e limpar TenantContext no final")
+    @DisplayName("Deve bloquear alteração manual para VENDIDO fora do fluxo de venda")
+    void shouldBlockManualTransitionToVendido() {
+        UUID id = UUID.randomUUID();
+
+        assertThatThrownBy(() -> veiculoService.atualizarStatus(id, StatusVeiculo.VENDIDO))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("registro formal de venda");
+
+        verify(veiculoRepository, never()).findWithOpcionaisById(any());
+        verify(veiculoRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Deve listar catálogo com o tenant da loja ativo durante a consulta e restaurá-lo no final")
     void shouldListPublicCatalogAndCleanTenantContext() {
         UUID lojaId = UUID.randomUUID();
         Veiculo veiculoDisponivel = buildVeiculoMock();
         veiculoDisponivel.setStatus(StatusVeiculo.DISPONIVEL);
 
         Page<Veiculo> paginaMock = new PageImpl<>(List.of(veiculoDisponivel));
-        when(veiculoRepository.findByStatus(eq(StatusVeiculo.DISPONIVEL), any())).thenReturn(paginaMock);
+        when(veiculoRepository.findByStatus(eq(StatusVeiculo.DISPONIVEL), any())).thenAnswer(invocation -> {
+            // Durante a consulta, o tenant DEVE ser o da loja do catálogo
+            assertThat(TenantContext.getTenantId()).isEqualTo(lojaId);
+            return paginaMock;
+        });
 
         Page<CatalogoPublicoResponse> resultado = veiculoService.listarCatalogoPublico(lojaId, PageRequest.of(0, 10));
 

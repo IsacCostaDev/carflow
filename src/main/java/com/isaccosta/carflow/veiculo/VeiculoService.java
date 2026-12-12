@@ -7,7 +7,10 @@ import com.isaccosta.carflow.veiculo.dto.VeiculoResponse;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.transaction.TransactionDefinition;
 
 import java.util.HashSet;
 import java.util.Set;
@@ -18,10 +21,16 @@ public class VeiculoService {
 
     private final VeiculoRepository veiculoRepository;
     private final OpcionalRepository opcionalRepository;
+    private final TransactionTemplate readOnlyTransaction;
 
-    public VeiculoService(VeiculoRepository veiculoRepository, OpcionalRepository opcionalRepository) {
+    public VeiculoService(VeiculoRepository veiculoRepository,
+            OpcionalRepository opcionalRepository,
+            PlatformTransactionManager transactionManager) {
         this.veiculoRepository = veiculoRepository;
         this.opcionalRepository = opcionalRepository;
+        this.readOnlyTransaction = new TransactionTemplate(transactionManager);
+        this.readOnlyTransaction.setReadOnly(true);
+        this.readOnlyTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
     @Transactional
@@ -86,6 +95,11 @@ public class VeiculoService {
 
     @Transactional
     public VeiculoResponse atualizarStatus(UUID id, StatusVeiculo novoStatus) {
+        if (novoStatus == StatusVeiculo.VENDIDO) {
+            throw new IllegalStateException(
+                    "O status VENDIDO só pode ser atribuído através do registro formal de venda.");
+        }
+
         Veiculo veiculo = veiculoRepository.findWithOpcionaisById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Veículo não encontrado com o ID: %s".formatted(id)));
 
@@ -95,14 +109,9 @@ public class VeiculoService {
         return VeiculoResponse.fromEntity(atualizado);
     }
 
-    @Transactional(readOnly = true)
     public Page<CatalogoPublicoResponse> listarCatalogoPublico(UUID lojaId, Pageable pageable) {
-        try {
-            TenantContext.setTenantId(lojaId);
-            return veiculoRepository.findByStatus(StatusVeiculo.DISPONIVEL, pageable)
-                    .map(CatalogoPublicoResponse::fromEntity);
-        } finally {
-            TenantContext.clear();
-        }
+        return TenantContext.callAs(lojaId, () -> readOnlyTransaction.execute(status -> veiculoRepository
+                .findByStatus(StatusVeiculo.DISPONIVEL, pageable)
+                .map(CatalogoPublicoResponse::fromEntity)));
     }
 }

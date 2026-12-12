@@ -4,7 +4,10 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.isaccosta.carflow.security.dto.LoginRequest;
 import com.isaccosta.carflow.security.dto.RefreshTokenRequest;
+import com.isaccosta.carflow.security.dto.TrocarLojaRequest;
 import com.isaccosta.carflow.tenant.Loja;
+import com.isaccosta.carflow.tenant.LojaMembro;
+import com.isaccosta.carflow.tenant.LojaMembroRepository;
 import com.isaccosta.carflow.tenant.LojaRepository;
 import com.isaccosta.carflow.tenant.Role;
 import com.isaccosta.carflow.tenant.TenantContext;
@@ -54,10 +57,17 @@ class AuthFlowIntegrationTest {
     private UsuarioRepository usuarioRepository;
 
     @Autowired
+    private LojaMembroRepository lojaMembroRepository;
+
+    @Autowired
     private PasswordEncoder passwordEncoder;
 
     @Autowired
     private JdbcClient jdbcClient;
+
+    private Loja lojaMatriz;
+    private Usuario usuario;
+    private LojaMembro vinculoMatriz;
 
     @BeforeEach
     void setUp() {
@@ -65,26 +75,29 @@ class AuthFlowIntegrationTest {
         jdbcClient.sql("DELETE FROM custos_preparacao").update();
         jdbcClient.sql("DELETE FROM veiculos").update();
         jdbcClient.sql("DELETE FROM clientes").update();
+        jdbcClient.sql("DELETE FROM loja_membros").update();
         jdbcClient.sql("DELETE FROM usuarios").update();
         jdbcClient.sql("DELETE FROM lojas").update();
 
-        Loja loja = lojaRepository.save(Loja.builder()
-                .razaoSocial("CarFlow Security Ltda")
-                .nomeFantasia("CarFlow Security")
+        lojaMatriz = lojaRepository.save(Loja.builder()
+                .razaoSocial("CarFlow Matriz Ltda")
+                .nomeFantasia("CarFlow Matriz")
                 .cnpj("33333333000133")
                 .telefone("11977776666")
-                .slug("carflow-security")
+                .slug("carflow-matriz")
                 .build());
 
-        TenantContext.setTenantId(loja.getId());
-        usuarioRepository.save(Usuario.builder()
-                .lojaId(loja.getId())
+        usuario = usuarioRepository.save(Usuario.builder()
                 .nome("Isac Admin")
                 .email("isac@security.com")
                 .senhaHash(passwordEncoder.encode("SenhaForte@123"))
+                .build());
+
+        vinculoMatriz = lojaMembroRepository.save(LojaMembro.builder()
+                .loja(lojaMatriz)
+                .usuario(usuario)
                 .role(Role.DONO)
                 .build());
-        TenantContext.clear();
     }
 
     @AfterEach
@@ -125,18 +138,15 @@ class AuthFlowIntegrationTest {
         String accessToken = tokens.get("accessToken").asText();
         String refreshToken = tokens.get("refreshToken").asText();
 
-        // 1. Refresh token NÃO pode autenticar chamadas de API
         mockMvc.perform(get("/api/v1/veiculos")
                 .header("Authorization", "Bearer " + refreshToken))
                 .andExpect(status().isUnauthorized());
 
-        // 2. Access token NÃO pode ser aceito no endpoint /refresh
         mockMvc.perform(post("/api/v1/auth/refresh")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(new RefreshTokenRequest(accessToken))))
                 .andExpect(status().isUnauthorized());
 
-        // 3. Uso legítimo de cada token funciona normalmente
         mockMvc.perform(get("/api/v1/veiculos")
                 .header("Authorization", "Bearer " + accessToken))
                 .andExpect(status().isOk());
@@ -146,5 +156,105 @@ class AuthFlowIntegrationTest {
                 .content(objectMapper.writeValueAsString(new RefreshTokenRequest(refreshToken))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accessToken").isNotEmpty());
+    }
+
+    @Test
+    @DisplayName("Dono com Matriz e Filial deve alternar de loja via /trocar-loja e receber 403 para loja alheia")
+    void deveAlternarEntreLojasVinculadasEBloquearLojaAlheia() throws Exception {
+        Loja lojaFilial = lojaRepository.save(Loja.builder()
+                .razaoSocial("CarFlow Filial Ltda")
+                .nomeFantasia("CarFlow Filial")
+                .cnpj("44444444000144")
+                .telefone("11966665555")
+                .slug("carflow-filial")
+                .build());
+
+        Loja lojaAlheia = lojaRepository.save(Loja.builder()
+                .razaoSocial("Concorrente Ltda")
+                .nomeFantasia("Concorrente")
+                .cnpj("55555555000155")
+                .telefone("11955554444")
+                .slug("concorrente")
+                .build());
+
+        lojaMembroRepository.save(LojaMembro.builder()
+                .loja(lojaFilial)
+                .usuario(usuario)
+                .role(Role.GERENTE)
+                .build());
+
+        String loginBody = mockMvc.perform(post("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new LoginRequest("  ISAC@SECURITY.COM  ", "SenhaForte@123"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.lojaAtualId").value(lojaMatriz.getId().toString()))
+                .andExpect(jsonPath("$.lojas.length()").value(2))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        String tokenMatriz = objectMapper.readTree(loginBody).get("accessToken").asText();
+
+        // Alterna para a Filial sem redigitar senha
+        mockMvc.perform(post("/api/v1/auth/trocar-loja")
+                .header("Authorization", "Bearer " + tokenMatriz)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new TrocarLojaRequest(lojaFilial.getId()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.lojaAtualId").value(lojaFilial.getId().toString()))
+                .andExpect(jsonPath("$.roleAtual").value("GERENTE"));
+
+        // Tentar alternar para loja sem vínculo -> 403 Forbidden
+        mockMvc.perform(post("/api/v1/auth/trocar-loja")
+                .header("Authorization", "Bearer " + tokenMatriz)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new TrocarLojaRequest(lojaAlheia.getId()))))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("Desativar vínculo ou loja bloqueia refresh na hora, mas permite atuar em nova loja contratante")
+    void deveBloquearVinculoInativoEPermitirRecontratacaoEmOutraLoja() throws Exception {
+        String body = mockMvc.perform(post("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new LoginRequest("isac@security.com", "SenhaForte@123"))))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        String refreshMatriz = objectMapper.readTree(body).get("refreshToken").asText();
+
+        // Desliga o usuário da Matriz -> refresh da Matriz morre na hora (401)
+        vinculoMatriz.setAtivo(false);
+        lojaMembroRepository.saveAndFlush(vinculoMatriz);
+
+        mockMvc.perform(post("/api/v1/auth/refresh")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new RefreshTokenRequest(refreshMatriz))))
+                .andExpect(status().isUnauthorized());
+
+        // Nova loja contrata a mesma pessoa física (mesmo e-mail) -> login volta a
+        // funcionar na nova loja!
+        Loja novaLoja = lojaRepository.save(Loja.builder()
+                .razaoSocial("Nova Revenda Ltda")
+                .nomeFantasia("Nova Revenda")
+                .cnpj("66666666000166")
+                .telefone("11944443333")
+                .slug("nova-revenda")
+                .build());
+
+        lojaMembroRepository.saveAndFlush(LojaMembro.builder()
+                .loja(novaLoja)
+                .usuario(usuario)
+                .role(Role.VENDEDOR)
+                .build());
+
+        mockMvc.perform(post("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new LoginRequest("isac@security.com", "SenhaForte@123"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.lojaAtualId").value(novaLoja.getId().toString()))
+                .andExpect(jsonPath("$.roleAtual").value("VENDEDOR"));
     }
 }

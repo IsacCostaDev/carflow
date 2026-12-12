@@ -3,8 +3,6 @@ package com.isaccosta.carflow.tenant;
 import com.isaccosta.carflow.common.util.IdGenerator;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
@@ -15,7 +13,6 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import org.hibernate.annotations.TenantId;
 
 import java.time.Instant;
 import java.util.Objects;
@@ -34,10 +31,6 @@ public class Usuario {
     @Column(name = "id", updatable = false, nullable = false)
     private UUID id;
 
-    @TenantId
-    @Column(name = "loja_id", nullable = false, updatable = false)
-    private UUID lojaId;
-
     @Column(name = "nome", nullable = false, length = 100)
     private String nome;
 
@@ -46,10 +39,6 @@ public class Usuario {
 
     @Column(name = "senha_hash", nullable = false, length = 255)
     private String senhaHash;
-
-    @Enumerated(EnumType.STRING)
-    @Column(name = "role", nullable = false, length = 30)
-    private Role role;
 
     @Builder.Default
     @Column(name = "ativo", nullable = false)
@@ -66,6 +55,9 @@ public class Usuario {
         if (this.id == null) {
             this.id = IdGenerator.v7();
         }
+        if (this.email != null) {
+            this.email = this.email.trim().toLowerCase();
+        }
         Instant now = Instant.now();
         if (this.createdAt == null) {
             this.createdAt = now;
@@ -75,6 +67,9 @@ public class Usuario {
 
     @PreUpdate
     protected void onUpdate() {
+        if (this.email != null) {
+            this.email = this.email.trim().toLowerCase();
+        }
         this.updatedAt = Instant.now();
     }
 
@@ -84,7 +79,7 @@ public class Usuario {
             return true;
         if (!(o instanceof Usuario other))
             return false;
-        return id != null && Objects.equals(id, other.id);
+        return id != null && Objects.equals(id, other.getId());
     }
 
     @Override

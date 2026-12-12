@@ -1,6 +1,7 @@
 package com.isaccosta.carflow.security;
 
 import com.isaccosta.carflow.tenant.Usuario;
+import com.isaccosta.carflow.tenant.LojaMembro;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
@@ -33,12 +34,12 @@ public class JwtService {
     @Value("${security.jwt.refresh-token-expiration-ms}")
     private long refreshTokenExpirationMs;
 
-    public String generateAccessToken(Usuario usuario) {
-        return buildToken(usuario, accessTokenExpirationMs, TYPE_ACCESS);
+    public String generateAccessToken(Usuario usuario, LojaMembro membro) {
+        return buildToken(usuario, membro, accessTokenExpirationMs, TYPE_ACCESS);
     }
 
-    public String generateRefreshToken(Usuario usuario) {
-        return buildToken(usuario, refreshTokenExpirationMs, TYPE_REFRESH);
+    public String generateRefreshToken(Usuario usuario, LojaMembro membro) {
+        return buildToken(usuario, membro, refreshTokenExpirationMs, TYPE_REFRESH);
     }
 
     public Optional<TokenPayload> parseAccessToken(String token) {
@@ -75,15 +76,15 @@ public class JwtService {
         }
     }
 
-    private String buildToken(Usuario usuario, long expirationMs, String tokenType) {
+    private String buildToken(Usuario usuario, LojaMembro membro, long expirationMs, String tokenType) {
         long now = System.currentTimeMillis();
 
         return Jwts.builder()
                 .subject(usuario.getId().toString())
-                .claim("loja_id", usuario.getLojaId().toString())
+                .claim("loja_id", membro.getLoja().getId().toString())
                 .claim("email", usuario.getEmail())
                 .claim("nome", usuario.getNome())
-                .claim("role", usuario.getRole().name())
+                .claim("role", membro.getRole().name())
                 .claim(CLAIM_TOKEN_TYPE, tokenType)
                 .issuedAt(new Date(now))
                 .expiration(new Date(now + expirationMs))

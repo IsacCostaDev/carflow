@@ -3,6 +3,8 @@ package com.isaccosta.carflow.veiculo;
 import com.isaccosta.carflow.security.JwtService;
 import com.isaccosta.carflow.tenant.Loja;
 import com.isaccosta.carflow.tenant.LojaRepository;
+import com.isaccosta.carflow.tenant.LojaMembro;
+import com.isaccosta.carflow.tenant.LojaMembroRepository;
 import com.isaccosta.carflow.tenant.Role;
 import com.isaccosta.carflow.tenant.TenantContext;
 import com.isaccosta.carflow.tenant.Usuario;
@@ -49,6 +51,9 @@ class CatalogoIntegrationTest {
     private LojaRepository lojaRepository;
 
     @Autowired
+    private LojaMembroRepository lojaMembroRepository;
+
+    @Autowired
     private UsuarioRepository usuarioRepository;
 
     @Autowired
@@ -63,6 +68,7 @@ class CatalogoIntegrationTest {
     private Loja lojaA;
     private Loja lojaB;
     private Usuario usuarioLojaB;
+    private LojaMembro membroLojaB;
 
     @BeforeEach
     void setUp() {
@@ -70,6 +76,7 @@ class CatalogoIntegrationTest {
         jdbcClient.sql("DELETE FROM custos_preparacao").update();
         jdbcClient.sql("DELETE FROM veiculos").update();
         jdbcClient.sql("DELETE FROM clientes").update();
+        jdbcClient.sql("DELETE FROM loja_membros").update();
         jdbcClient.sql("DELETE FROM usuarios").update();
         jdbcClient.sql("DELETE FROM lojas").update();
 
@@ -84,8 +91,16 @@ class CatalogoIntegrationTest {
 
         TenantContext.setTenantId(lojaB.getId());
         salvarVeiculo(lojaB, "Onix", "BBB1B11", "BBBBBBBBBBBBBBBB1", StatusVeiculo.DISPONIVEL);
-        usuarioLojaB = usuarioRepository.save(Usuario.builder().lojaId(lojaB.getId()).nome("Bruno")
-                .email("bruno@lojab.com").senhaHash("hash").role(Role.VENDEDOR).build());
+        usuarioLojaB = usuarioRepository.save(Usuario.builder()
+                .nome("Bruno")
+                .email("bruno@lojab.com")
+                .senhaHash("hash")
+                .build());
+        membroLojaB = lojaMembroRepository.save(LojaMembro.builder()
+                .loja(lojaB)
+                .usuario(usuarioLojaB)
+                .role(Role.VENDEDOR)
+                .build());
 
         TenantContext.clear();
     }
@@ -107,7 +122,7 @@ class CatalogoIntegrationTest {
     @Test
     @DisplayName("Usuário logado na loja B deve ver o catálogo da loja A (e não o próprio estoque)")
     void usuarioLogadoEmOutraLojaNaoDeveVazarEstoque() throws Exception {
-        String tokenLojaB = jwtService.generateAccessToken(usuarioLojaB);
+        String tokenLojaB = jwtService.generateAccessToken(usuarioLojaB, membroLojaB);
 
         mockMvc.perform(get("/api/v1/catalogo/{lojaId}", lojaA.getId())
                 .header("Authorization", "Bearer " + tokenLojaB))

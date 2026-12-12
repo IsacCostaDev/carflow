@@ -3,7 +3,7 @@ package com.isaccosta.carflow.venda;
 import com.isaccosta.carflow.cliente.Cliente;
 import com.isaccosta.carflow.cliente.ClienteRepository;
 import com.isaccosta.carflow.preparacao.CustoPreparacaoRepository;
-import com.isaccosta.carflow.tenant.Role;
+import com.isaccosta.carflow.tenant.LojaMembroRepository;
 import com.isaccosta.carflow.tenant.Usuario;
 import com.isaccosta.carflow.tenant.UsuarioRepository;
 import com.isaccosta.carflow.veiculo.StatusVeiculo;
@@ -47,6 +47,9 @@ class VendaServiceTest {
     private ClienteRepository clienteRepository;
 
     @Mock
+    private LojaMembroRepository lojaMembroRepository;
+
+    @Mock
     private UsuarioRepository usuarioRepository;
 
     @Mock
@@ -82,7 +85,6 @@ class VendaServiceTest {
                 .id(UUID.randomUUID())
                 .nome("Ana Vendedora")
                 .email("ana@carflow.com")
-                .role(Role.VENDEDOR)
                 .build();
     }
 
@@ -103,7 +105,9 @@ class VendaServiceTest {
 
         when(veiculoRepository.findById(veiculo.getId())).thenReturn(Optional.of(veiculo));
         when(clienteRepository.findById(cliente.getId())).thenReturn(Optional.of(cliente));
-        when(usuarioRepository.findByEmail(vendedor.getEmail())).thenReturn(Optional.of(vendedor));
+        when(usuarioRepository.findByEmailIgnoreCase(vendedor.getEmail())).thenReturn(Optional.of(vendedor));
+        when(lojaMembroRepository.existsByLojaIdAndUsuarioIdAndAtivoTrue(veiculo.getLojaId(), vendedor.getId()))
+                .thenReturn(true);
         when(custoPreparacaoRepository.sumValorByVeiculoId(veiculo.getId())).thenReturn(new BigDecimal("5000.00"));
         when(vendaRepository.save(any(Venda.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -146,7 +150,9 @@ class VendaServiceTest {
 
         when(veiculoRepository.findById(veiculo.getId())).thenReturn(Optional.of(veiculo));
         when(clienteRepository.findById(cliente.getId())).thenReturn(Optional.of(cliente));
-        when(usuarioRepository.findByEmail(vendedor.getEmail())).thenReturn(Optional.of(vendedor));
+        when(usuarioRepository.findByEmailIgnoreCase(vendedor.getEmail())).thenReturn(Optional.of(vendedor));
+        when(lojaMembroRepository.existsByLojaIdAndUsuarioIdAndAtivoTrue(veiculo.getLojaId(), vendedor.getId()))
+                .thenReturn(true);
         when(custoPreparacaoRepository.sumValorByVeiculoId(veiculo.getId())).thenReturn(new BigDecimal("5000.00"));
         when(vendaRepository.save(any(Venda.class))).thenAnswer(inv -> inv.getArgument(0));
 

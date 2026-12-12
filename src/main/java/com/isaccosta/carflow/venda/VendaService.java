@@ -3,6 +3,7 @@ package com.isaccosta.carflow.venda;
 import com.isaccosta.carflow.cliente.Cliente;
 import com.isaccosta.carflow.cliente.ClienteRepository;
 import com.isaccosta.carflow.preparacao.CustoPreparacaoRepository;
+import com.isaccosta.carflow.tenant.LojaMembroRepository;
 import com.isaccosta.carflow.tenant.Usuario;
 import com.isaccosta.carflow.tenant.UsuarioRepository;
 import com.isaccosta.carflow.veiculo.StatusVeiculo;
@@ -12,6 +13,7 @@ import com.isaccosta.carflow.venda.dto.DreAggregation;
 import com.isaccosta.carflow.venda.dto.DreResponse;
 import com.isaccosta.carflow.venda.dto.RegistrarVendaRequest;
 import com.isaccosta.carflow.venda.dto.VendaResponse;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,6 +31,7 @@ public class VendaService {
     private final VeiculoRepository veiculoRepository;
     private final ClienteRepository clienteRepository;
     private final UsuarioRepository usuarioRepository;
+    private final LojaMembroRepository lojaMembroRepository;
     private final CustoPreparacaoRepository custoPreparacaoRepository;
 
     public VendaService(
@@ -36,11 +39,13 @@ public class VendaService {
             VeiculoRepository veiculoRepository,
             ClienteRepository clienteRepository,
             UsuarioRepository usuarioRepository,
+            LojaMembroRepository lojaMembroRepository,
             CustoPreparacaoRepository custoPreparacaoRepository) {
         this.vendaRepository = vendaRepository;
         this.veiculoRepository = veiculoRepository;
         this.clienteRepository = clienteRepository;
         this.usuarioRepository = usuarioRepository;
+        this.lojaMembroRepository = lojaMembroRepository;
         this.custoPreparacaoRepository = custoPreparacaoRepository;
     }
 
@@ -56,9 +61,13 @@ public class VendaService {
                 .orElseThrow(() -> new IllegalArgumentException(
                         "Cliente não encontrado com o ID: %s".formatted(request.clienteId())));
 
-        Usuario vendedor = usuarioRepository.findByEmail(emailVendedor)
+        Usuario vendedor = usuarioRepository.findByEmailIgnoreCase(emailVendedor)
                 .orElseThrow(() -> new IllegalArgumentException(
                         "Vendedor não encontrado com o e-mail: %s".formatted(emailVendedor)));
+
+        if (!lojaMembroRepository.existsByLojaIdAndUsuarioIdAndAtivoTrue(veiculo.getLojaId(), vendedor.getId())) {
+            throw new AccessDeniedException("O vendedor não possui vínculo ativo nesta loja.");
+        }
 
         BigDecimal custoCompra = veiculo.getPrecoCompra();
         BigDecimal totalPreparacao = custoPreparacaoRepository.sumValorByVeiculoId(veiculo.getId());

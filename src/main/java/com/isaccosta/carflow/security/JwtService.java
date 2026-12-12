@@ -11,11 +11,18 @@ import org.springframework.stereotype.Service;
 
 import javax.crypto.SecretKey;
 import java.util.Date;
+import java.util.Optional;
 import java.util.UUID;
-import java.util.function.Function;
 
 @Service
 public class JwtService {
+
+    private static final String CLAIM_TOKEN_TYPE = "token_type";
+    private static final String TYPE_ACCESS = "ACCESS";
+    private static final String TYPE_REFRESH = "REFRESH";
+
+    public record TokenPayload(UUID userId, UUID lojaId, String email, String role) {
+    }
 
     @Value("${security.jwt.secret}")
     private String secretKey;
@@ -27,14 +34,48 @@ public class JwtService {
     private long refreshTokenExpirationMs;
 
     public String generateAccessToken(Usuario usuario) {
-        return buildToken(usuario, accessTokenExpirationMs);
+        return buildToken(usuario, accessTokenExpirationMs, TYPE_ACCESS);
     }
 
     public String generateRefreshToken(Usuario usuario) {
-        return buildToken(usuario, refreshTokenExpirationMs);
+        return buildToken(usuario, refreshTokenExpirationMs, TYPE_REFRESH);
     }
 
-    private String buildToken(Usuario usuario, long expirationMs) {
+    public Optional<TokenPayload> parseAccessToken(String token) {
+        return parseTokenOfType(token, TYPE_ACCESS);
+    }
+
+    public Optional<TokenPayload> parseRefreshToken(String token) {
+        return parseTokenOfType(token, TYPE_REFRESH);
+    }
+
+    private Optional<TokenPayload> parseTokenOfType(String token, String expectedType) {
+        try {
+            Claims claims = extractAllClaims(token);
+            String tokenType = claims.get(CLAIM_TOKEN_TYPE, String.class);
+            if (!expectedType.equals(tokenType)) {
+                return Optional.empty();
+            }
+
+            String sub = claims.getSubject();
+            String lojaId = claims.get("loja_id", String.class);
+            String email = claims.get("email", String.class);
+            String role = claims.get("role", String.class);
+            if (sub == null || lojaId == null || email == null || role == null) {
+                return Optional.empty();
+            }
+
+            return Optional.of(new TokenPayload(
+                    UUID.fromString(sub),
+                    UUID.fromString(lojaId),
+                    email,
+                    role));
+        } catch (JwtException | IllegalArgumentException e) {
+            return Optional.empty();
+        }
+    }
+
+    private String buildToken(Usuario usuario, long expirationMs, String tokenType) {
         long now = System.currentTimeMillis();
 
         return Jwts.builder()
@@ -43,41 +84,11 @@ public class JwtService {
                 .claim("email", usuario.getEmail())
                 .claim("nome", usuario.getNome())
                 .claim("role", usuario.getRole().name())
+                .claim(CLAIM_TOKEN_TYPE, tokenType)
                 .issuedAt(new Date(now))
                 .expiration(new Date(now + expirationMs))
                 .signWith(getSigningKey())
                 .compact();
-    }
-
-    public boolean isTokenValid(String token) {
-        try {
-            Claims claims = extractAllClaims(token);
-            return !claims.getExpiration().before(new Date());
-        } catch (JwtException | IllegalArgumentException e) {
-            return false;
-        }
-    }
-
-    public UUID extractUserId(String token) {
-        return UUID.fromString(extractClaim(token, Claims::getSubject));
-    }
-
-    public UUID extractLojaId(String token) {
-        String lojaId = extractAllClaims(token).get("loja_id", String.class);
-        return UUID.fromString(lojaId);
-    }
-
-    public String extractEmail(String token) {
-        return extractAllClaims(token).get("email", String.class);
-    }
-
-    public String extractRole(String token) {
-        return extractAllClaims(token).get("role", String.class);
-    }
-
-    public <T> T extractClaim(String token, Function<Claims, T> claimsResolver) {
-        final Claims claims = extractAllClaims(token);
-        return claimsResolver.apply(claims);
     }
 
     private Claims extractAllClaims(String token) {

@@ -39,158 +39,159 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import({ SecurityConfig.class, JwtAuthenticationFilter.class })
 class VeiculoControllerTest {
 
-    @Autowired
-    private MockMvc mockMvc;
+        @Autowired
+        private MockMvc mockMvc;
 
-    @Autowired
-    private ObjectMapper objectMapper;
+        @Autowired
+        private ObjectMapper objectMapper;
 
-    @MockitoBean
-    private VeiculoService veiculoService;
+        @MockitoBean
+        private VeiculoService veiculoService;
 
-    @MockitoBean
-    private JwtService jwtService;
+        @MockitoBean
+        private JwtService jwtService;
 
-    private CadastroVeiculoRequest buildRequestValido() {
-        return new CadastroVeiculoRequest(
-                "Honda",
-                "Civic",
-                "Touring",
-                2022,
-                2023,
-                "BRA2E19",
-                "9BWZZZ377VT000001",
-                "Preto",
-                20000,
-                Combustivel.GASOLINA,
-                Cambio.AUTOMATICO,
-                new BigDecimal("110000.00"),
-                new BigDecimal("125000.00"),
-                "Excelente estado",
-                Set.of());
-    }
+        private CadastroVeiculoRequest buildRequestValido() {
+                return new CadastroVeiculoRequest(
+                                "Honda",
+                                "Civic",
+                                "Touring",
+                                2022,
+                                2023,
+                                "BRA2E19",
+                                "9BWZZZ377VT000001",
+                                "Preto",
+                                20000,
+                                Combustivel.GASOLINA,
+                                Cambio.AUTOMATICO,
+                                new BigDecimal("110000.00"),
+                                new BigDecimal("125000.00"),
+                                "Excelente estado",
+                                Set.of());
+        }
 
-    private VeiculoResponse buildResponseMock(UUID id) {
-        return new VeiculoResponse(
-                id,
-                UUID.randomUUID(),
-                "Honda",
-                "Civic",
-                "Touring",
-                2022,
-                2023,
-                "BRA2E19",
-                "9BWZZZ377VT000001",
-                "Preto",
-                20000,
-                Combustivel.GASOLINA,
-                Cambio.AUTOMATICO,
-                new BigDecimal("110000.00"),
-                new BigDecimal("125000.00"),
-                StatusVeiculo.EM_PREPARACAO,
-                "Excelente estado",
-                0L,
-                Set.of(),
-                Instant.now(),
-                Instant.now());
-    }
+        private VeiculoResponse buildResponseMock(UUID id) {
+                return new VeiculoResponse(
+                                id,
+                                UUID.randomUUID(),
+                                "Honda",
+                                "Civic",
+                                "Touring",
+                                2022,
+                                2023,
+                                "BRA2E19",
+                                "9BWZZZ377VT000001",
+                                "Preto",
+                                20000,
+                                Combustivel.GASOLINA,
+                                Cambio.AUTOMATICO,
+                                new BigDecimal("110000.00"),
+                                new BigDecimal("125000.00"),
+                                StatusVeiculo.EM_PREPARACAO,
+                                "Excelente estado",
+                                0L,
+                                Set.of(),
+                                Instant.now(),
+                                Instant.now());
+        }
 
-    @Test
-    @WithMockUser
-    @DisplayName("POST /api/v1/veiculos - Deve cadastrar veículo e retornar HTTP 201 com Location")
-    void shouldRegisterVehicleAndReturn201() throws Exception {
-        UUID idGerado = UUID.randomUUID();
-        when(veiculoService.cadastrar(any())).thenReturn(buildResponseMock(idGerado));
+        @Test
+        @WithMockUser
+        @DisplayName("POST /api/v1/veiculos - Deve cadastrar veículo e retornar HTTP 201 com Location")
+        void shouldRegisterVehicleAndReturn201() throws Exception {
+                UUID idGerado = UUID.randomUUID();
+                when(veiculoService.cadastrar(any())).thenReturn(buildResponseMock(idGerado));
 
-        mockMvc.perform(post("/api/v1/veiculos")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(buildRequestValido())))
-                .andExpect(status().isCreated())
-                .andExpect(header().string("Location", "http://localhost/api/v1/veiculos/" + idGerado))
-                .andExpect(jsonPath("$.id").value(idGerado.toString()))
-                .andExpect(jsonPath("$.modelo").value("Civic"))
-                .andExpect(jsonPath("$.status").value("EM_PREPARACAO"));
-    }
+                mockMvc.perform(post("/api/v1/veiculos")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(objectMapper.writeValueAsString(buildRequestValido())))
+                                .andExpect(status().isCreated())
+                                .andExpect(header().string("Location", "http://localhost/api/v1/veiculos/" + idGerado))
+                                .andExpect(jsonPath("$.id").value(idGerado.toString()))
+                                .andExpect(jsonPath("$.modelo").value("Civic"))
+                                .andExpect(jsonPath("$.status").value("EM_PREPARACAO"));
+        }
 
-    @Test
-    @WithMockUser
-    @DisplayName("POST /api/v1/veiculos - Deve retornar HTTP 400 quando campos obrigatórios estiverem inválidos")
-    void shouldReturn400WhenPayloadIsInvalid() throws Exception {
-        // Envia campos em branco e valores negativos
-        CadastroVeiculoRequest payloadInvalido = new CadastroVeiculoRequest(
-                "", // marca vazia
-                "", // modelo vazio
-                null,
-                -2022, // ano negativo
-                -2023,
-                "", // placa vazia
-                "123", // chassi com tamanho menor que 17
-                "",
-                -10, // km negativo
-                null,
-                null,
-                new BigDecimal("-50.00"), // preço negativo
-                new BigDecimal("-100.00"),
-                null,
-                null);
+        @Test
+        @WithMockUser
+        @DisplayName("POST /api/v1/veiculos - Deve retornar HTTP 400 quando campos obrigatórios estiverem inválidos")
+        void shouldReturn400WhenPayloadIsInvalid() throws Exception {
+                // Envia campos em branco e valores negativos
+                CadastroVeiculoRequest payloadInvalido = new CadastroVeiculoRequest(
+                                "", // marca vazia
+                                "", // modelo vazio
+                                null,
+                                -2022, // ano negativo
+                                -2023,
+                                "", // placa vazia
+                                "123", // chassi com tamanho menor que 17
+                                "",
+                                -10, // km negativo
+                                null,
+                                null,
+                                new BigDecimal("-50.00"), // preço negativo
+                                new BigDecimal("-100.00"),
+                                null,
+                                null);
 
-        mockMvc.perform(post("/api/v1/veiculos")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(payloadInvalido)))
-                .andExpect(status().isBadRequest());
-    }
+                mockMvc.perform(post("/api/v1/veiculos")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(objectMapper.writeValueAsString(payloadInvalido)))
+                                .andExpect(status().isBadRequest());
+        }
 
-    @Test
-    @DisplayName("GET /api/v1/veiculos - Deve bloquear com 401/403 requisições anônimas")
-    void shouldBlockUnauthenticatedRequestsToBackoffice() throws Exception {
-        mockMvc.perform(get("/api/v1/veiculos"))
-                .andExpect(status().isForbidden());
-    }
+        @Test
+        @DisplayName("GET /api/v1/veiculos - Deve bloquear com 401/403 requisições anônimas")
+        void shouldBlockUnauthenticatedRequestsToBackoffice() throws Exception {
+                mockMvc.perform(get("/api/v1/veiculos"))
+                                .andExpect(status().isUnauthorized());
+        }
 
-    @Test
-    @DisplayName("GET /api/v1/catalogo/{lojaId} - Deve permitir acesso público à vitrine sem login")
-    void shouldAllowPublicAccessToCatalogWithoutAuthentication() throws Exception {
-        UUID lojaId = UUID.randomUUID();
-        CatalogoPublicoResponse catalogoItem = new CatalogoPublicoResponse(
-                UUID.randomUUID(),
-                "Honda",
-                "Civic",
-                "Touring",
-                2022,
-                2023,
-                "Preto",
-                20000,
-                Combustivel.GASOLINA,
-                Cambio.AUTOMATICO,
-                new BigDecimal("125000.00"),
-                "Excelente estado",
-                Set.of("Teto Solar"));
+        @Test
+        @DisplayName("GET /api/v1/catalogo/{lojaId} - Deve permitir acesso público à vitrine sem login")
+        void shouldAllowPublicAccessToCatalogWithoutAuthentication() throws Exception {
+                UUID lojaId = UUID.randomUUID();
+                CatalogoPublicoResponse catalogoItem = new CatalogoPublicoResponse(
+                                UUID.randomUUID(),
+                                "Honda",
+                                "Civic",
+                                "Touring",
+                                2022,
+                                2023,
+                                "Preto",
+                                20000,
+                                Combustivel.GASOLINA,
+                                Cambio.AUTOMATICO,
+                                new BigDecimal("125000.00"),
+                                "Excelente estado",
+                                Set.of("Teto Solar"));
 
-        when(veiculoService.listarCatalogoPublico(eq(lojaId), any()))
-                .thenReturn(new PageImpl<>(List.of(catalogoItem)));
+                when(veiculoService.listarCatalogoPublico(eq(lojaId), any()))
+                                .thenReturn(new PageImpl<>(List.of(catalogoItem)));
 
-        mockMvc.perform(get("/api/v1/catalogo/{lojaId}", lojaId))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.content[0].modelo").value("Civic"))
-                .andExpect(jsonPath("$.content[0].precoAnuncio").value(125000.00))
-                // Garantia que dado sigiloso não vaza
-                .andExpect(jsonPath("$.content[0].precoCompra").doesNotExist());
-    }
+                mockMvc.perform(get("/api/v1/catalogo/{lojaId}", lojaId))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.content[0].modelo").value("Civic"))
+                                .andExpect(jsonPath("$.content[0].precoAnuncio").value(125000.00))
+                                // Garantia que dado sigiloso não vaza
+                                .andExpect(jsonPath("$.content[0].precoCompra").doesNotExist());
+        }
 
-    @Test
-    @WithMockUser
-    @DisplayName("PATCH /api/v1/veiculos/{id}/status - Deve atualizar status com sucesso")
-    void shouldUpdateStatusSuccessfully() throws Exception {
-        UUID id = UUID.randomUUID();
-        VeiculoResponse responseAtualizado = buildResponseMock(id);
+        @Test
+        @WithMockUser
+        @DisplayName("PATCH /api/v1/veiculos/{id}/status - Deve atualizar status com sucesso")
+        void shouldUpdateStatusSuccessfully() throws Exception {
+                UUID id = UUID.randomUUID();
+                VeiculoResponse responseAtualizado = buildResponseMock(id);
 
-        when(veiculoService.atualizarStatus(eq(id), eq(StatusVeiculo.DISPONIVEL))).thenReturn(responseAtualizado);
+                when(veiculoService.atualizarStatus(eq(id), eq(StatusVeiculo.DISPONIVEL)))
+                                .thenReturn(responseAtualizado);
 
-        AtualizarStatusVeiculoRequest request = new AtualizarStatusVeiculoRequest(StatusVeiculo.DISPONIVEL);
+                AtualizarStatusVeiculoRequest request = new AtualizarStatusVeiculoRequest(StatusVeiculo.DISPONIVEL);
 
-        mockMvc.perform(patch("/api/v1/veiculos/{id}/status", id)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(request)))
-                .andExpect(status().isOk());
-    }
+                mockMvc.perform(patch("/api/v1/veiculos/{id}/status", id)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(objectMapper.writeValueAsString(request)))
+                                .andExpect(status().isOk());
+        }
 }

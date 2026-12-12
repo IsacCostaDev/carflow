@@ -44,34 +44,25 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         final String jwt = authHeader.substring(7); // Remove a palavra "Bearer "
 
         try {
-            if (jwtService.isTokenValid(jwt)) {
-                UUID lojaId = jwtService.extractLojaId(jwt);
-                String email = jwtService.extractEmail(jwt);
-                String role = jwtService.extractRole(jwt);
+            jwtService.parseAccessToken(jwt).ifPresent(payload -> {
+                TenantContext.setTenantId(payload.lojaId());
 
-                // 1. Vincula o tenant da requisição à Thread atual para isolamento no Hibernate
-                TenantContext.setTenantId(lojaId);
-
-                // 2. Avisa ao Spring Security que o usuário está validado
                 if (SecurityContextHolder.getContext().getAuthentication() == null) {
-                    var authorities = List.of(new SimpleGrantedAuthority("ROLE_" + role));
+                    var authorities = List.of(new SimpleGrantedAuthority("ROLE_" + payload.role()));
 
                     var authToken = new UsernamePasswordAuthenticationToken(
-                            email,
+                            payload.email(),
                             null,
                             authorities);
                     authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
 
                     SecurityContextHolder.getContext().setAuthentication(authToken);
                 }
-            }
+            });
 
-            // Continua o fluxo normal da requisição (chama o Controller)
             filterChain.doFilter(request, response);
 
         } finally {
-            // REGRA CRÍTICA: Limpa o ThreadLocal para evitar vazamento de dados entre lojas
-            // no pool de threads
             TenantContext.clear();
         }
     }

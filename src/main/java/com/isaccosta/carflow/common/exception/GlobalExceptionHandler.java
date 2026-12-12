@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
+import org.springframework.security.core.AuthenticationException;
 
 import java.net.URI;
 import java.util.LinkedHashMap;
@@ -22,6 +23,16 @@ import java.util.Map;
 public class GlobalExceptionHandler {
 
     private static final String ERROR_BASE_URI = "https://api.carflow.isaccosta.com/errors/";
+
+    @ExceptionHandler(AuthenticationException.class)
+    public ProblemDetail handleAuthenticationException(AuthenticationException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.UNAUTHORIZED,
+                ex.getMessage());
+        problem.setType(URI.create(ERROR_BASE_URI + "unauthorized"));
+        problem.setTitle("Não Autenticado");
+        return problem;
+    }
 
     @ExceptionHandler({ ObjectOptimisticLockingFailureException.class, OptimisticLockException.class })
     public ProblemDetail handleOptimisticLock(Exception ex) {

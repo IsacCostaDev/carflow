@@ -55,15 +55,10 @@ public class AuthService {
 
     @Transactional(readOnly = true)
     public AuthResponse refreshToken(RefreshTokenRequest request) {
-        String token = request.refreshToken();
+        JwtService.TokenPayload payload = jwtService.parseRefreshToken(request.refreshToken())
+                .orElseThrow(() -> new BadCredentialsException("Refresh token inválido ou expirado"));
 
-        if (!jwtService.isTokenValid(token)) {
-            throw new BadCredentialsException("Refresh token inválido ou expirado");
-        }
-
-        String email = jwtService.extractEmail(token);
-
-        Usuario usuario = usuarioRepository.findByEmailIgnoringTenant(email)
+        Usuario usuario = usuarioRepository.findByEmailIgnoringTenant(payload.email())
                 .orElseThrow(() -> new BadCredentialsException("Usuário não encontrado"));
 
         if (!usuario.isAtivo()) {

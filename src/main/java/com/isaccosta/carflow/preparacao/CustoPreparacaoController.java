@@ -3,6 +3,8 @@ package com.isaccosta.carflow.preparacao;
 import com.isaccosta.carflow.preparacao.dto.CadastroCustoRequest;
 import com.isaccosta.carflow.preparacao.dto.CustoResponse;
 import com.isaccosta.carflow.preparacao.dto.ResumoFinanceiroVeiculoResponse;
+
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -19,6 +21,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/veiculos/{veiculoId}")
+@Tag(name = "Custos de Preparação", description = "Lançamento de despesas de reforma e resumo financeiro do veículo")
 public class CustoPreparacaoController {
 
     private final CustoPreparacaoService custoPreparacaoService;

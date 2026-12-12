@@ -2,6 +2,8 @@ package com.isaccosta.carflow.cliente;
 
 import com.isaccosta.carflow.cliente.dto.CadastroClienteRequest;
 import com.isaccosta.carflow.cliente.dto.ClienteResponse;
+
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -19,6 +21,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/clientes")
+@Tag(name = "Clientes", description = "Cadastro e consulta de compradores da loja")
 public class ClienteController {
 
     private final ClienteService clienteService;

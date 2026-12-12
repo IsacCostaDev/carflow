@@ -3,6 +3,9 @@ package com.isaccosta.carflow.security;
 import com.isaccosta.carflow.security.dto.AuthResponse;
 import com.isaccosta.carflow.security.dto.LoginRequest;
 import com.isaccosta.carflow.security.dto.RefreshTokenRequest;
+
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -12,6 +15,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/auth")
+@Tag(name = "Autenticação", description = "Login e renovação de tokens JWT")
+@SecurityRequirements
 public class AuthController {
 
     private final AuthService authService;

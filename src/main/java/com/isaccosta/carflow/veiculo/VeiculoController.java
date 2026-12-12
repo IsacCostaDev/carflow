@@ -3,6 +3,8 @@ package com.isaccosta.carflow.veiculo;
 import com.isaccosta.carflow.veiculo.dto.AtualizarStatusVeiculoRequest;
 import com.isaccosta.carflow.veiculo.dto.CadastroVeiculoRequest;
 import com.isaccosta.carflow.veiculo.dto.VeiculoResponse;
+
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -22,6 +24,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/veiculos")
+@Tag(name = "Veículos & Estoque", description = "Cadastro, listagem e ciclo de vida dos veículos da loja")
 public class VeiculoController {
 
     private final VeiculoService veiculoService;

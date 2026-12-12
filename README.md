@@ -1,5 +1,7 @@
 # CarFlow 🚗💨
 
+[![CarFlow CI](https://github.com/IsacCostaDev/carflow/actions/workflows/ci.yml/badge.svg)](https://github.com/IsacCostaDev/carflow/actions/workflows/ci.yml)
+
 > **Sistema Comercial e de Gestão Inteligente para Revendas de Veículos**
 
 O **CarFlow** é uma plataforma SaaS multi-tenant desenvolvida para concessionárias e lojas independentes de veículos seminovos. O sistema resolve duas dores centrais do mercado automotivo:
@@ -20,6 +22,10 @@ O **CarFlow** é uma plataforma SaaS multi-tenant desenvolvida para concessioná
 | **Identificadores** | UUID v7 (RFC 9562) | Chaves ordenadas no tempo (alta performance e anti-IDOR) |
 | **Concorrência** | Optimistic Locking (`@Version`) | Prevenção de venda dupla com HTTP 409 Conflict |
 | **Precisão Monetária**| `BigDecimal` | Eliminação de erros de arredondamento IEEE 754 |
+| **Documentação** | OpenAPI 3 / Swagger UI (`springdoc`) | Documentação interativa viva com autenticação Bearer JWT |
+| **Padronização de Erros** | RFC 7807 (`ProblemDetail`) | Respostas de erro padronizadas via `@RestControllerAdvice` |
+| **Observabilidade** | Spring Boot Actuator | Health checks detalhados (`/actuator/health`, probes Liveness/Readiness) |
+| **Testes & CI** | JUnit 5, Mockito, Testcontainers & GitHub Actions | Pirâmide de testes completa executada automaticamente a cada push/PR |
 
 ---
 
@@ -49,3 +55,9 @@ docker compose up -d
 ```
 
 A API estará disponível em `http://localhost:8080`.
+
+### 3. Documentação e Observabilidade
+- **Swagger UI (OpenAPI 3):** `http://localhost:8080/swagger-ui.html`
+- **Contrato OpenAPI JSON:** `http://localhost:8080/v3/api-docs`
+- **Health Check (Actuator):** `http://localhost:8080/actuator/health`
+- **Informações da Aplicação:** `http://localhost:8080/actuator/info`

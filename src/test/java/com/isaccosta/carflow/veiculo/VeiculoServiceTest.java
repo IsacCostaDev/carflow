@@ -1,5 +1,8 @@
 package com.isaccosta.carflow.veiculo;
 
+import com.isaccosta.carflow.common.exception.RecursoDuplicadoException;
+import com.isaccosta.carflow.common.exception.RecursoNaoEncontradoException;
+import com.isaccosta.carflow.common.exception.RegraNegocioException;
 import com.isaccosta.carflow.tenant.TenantContext;
 import com.isaccosta.carflow.veiculo.dto.CadastroVeiculoRequest;
 import com.isaccosta.carflow.veiculo.dto.CatalogoPublicoResponse;
@@ -92,10 +95,12 @@ class VeiculoServiceTest {
     @DisplayName("Deve cadastrar veículo com sucesso normalizando placa e chassi para maiúsculas")
     void shouldRegisterVehicleSuccessfullyWithNormalizedPlacaAndChassi() {
         CadastroVeiculoRequest request = buildRequestValido();
+        UUID opcionalId = request.opcionaisIds().iterator().next();
+        Opcional opcionalMock = Opcional.builder().id(opcionalId).nome("Teto Solar").build();
 
         when(veiculoRepository.existsByPlaca("BRA2E19")).thenReturn(false);
         when(veiculoRepository.existsByChassi("9BRBL42E0P0123456")).thenReturn(false);
-        when(opcionalRepository.findAllById(any())).thenReturn(List.of());
+        when(opcionalRepository.findAllById(request.opcionaisIds())).thenReturn(List.of(opcionalMock));
         when(veiculoRepository.save(any(Veiculo.class))).thenAnswer(invocation -> {
             Veiculo v = invocation.getArgument(0);
             v.setId(UUID.randomUUID());
@@ -118,7 +123,7 @@ class VeiculoServiceTest {
         when(veiculoRepository.existsByPlaca("BRA2E19")).thenReturn(true);
 
         assertThatThrownBy(() -> veiculoService.cadastrar(request))
-                .isInstanceOf(IllegalArgumentException.class)
+                .isInstanceOf(RecursoDuplicadoException.class)
                 .hasMessageContaining("Já existe um veículo cadastrado com a placa: BRA2E19");
 
         verify(veiculoRepository, never()).save(any());
@@ -132,8 +137,23 @@ class VeiculoServiceTest {
         when(veiculoRepository.existsByChassi("9BRBL42E0P0123456")).thenReturn(true);
 
         assertThatThrownBy(() -> veiculoService.cadastrar(request))
-                .isInstanceOf(IllegalArgumentException.class)
+                .isInstanceOf(RecursoDuplicadoException.class)
                 .hasMessageContaining("Já existe um veículo cadastrado com o chassi: 9BRBL42E0P0123456");
+
+        verify(veiculoRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Deve lançar RecursoNaoEncontradoException se algum opcionalId informado não existir")
+    void shouldThrowNotFoundWhenOpcionalIdDoesNotExist() {
+        CadastroVeiculoRequest request = buildRequestValido();
+        when(veiculoRepository.existsByPlaca("BRA2E19")).thenReturn(false);
+        when(veiculoRepository.existsByChassi("9BRBL42E0P0123456")).thenReturn(false);
+        when(opcionalRepository.findAllById(request.opcionaisIds())).thenReturn(List.of());
+
+        assertThatThrownBy(() -> veiculoService.cadastrar(request))
+                .isInstanceOf(RecursoNaoEncontradoException.class)
+                .hasMessageContaining("opcionais");
 
         verify(veiculoRepository, never()).save(any());
     }
@@ -161,7 +181,7 @@ class VeiculoServiceTest {
         when(veiculoRepository.findWithOpcionaisById(id)).thenReturn(Optional.of(veiculo));
 
         assertThatThrownBy(() -> veiculoService.atualizarStatus(id, StatusVeiculo.EM_PREPARACAO))
-                .isInstanceOf(IllegalStateException.class)
+                .isInstanceOf(RegraNegocioException.class)
                 .hasMessageContaining("Transição de status inválida");
 
         verify(veiculoRepository, never()).save(any());
@@ -173,7 +193,7 @@ class VeiculoServiceTest {
         UUID id = UUID.randomUUID();
 
         assertThatThrownBy(() -> veiculoService.atualizarStatus(id, StatusVeiculo.VENDIDO))
-                .isInstanceOf(IllegalStateException.class)
+                .isInstanceOf(RegraNegocioException.class)
                 .hasMessageContaining("registro formal de venda");
 
         verify(veiculoRepository, never()).findWithOpcionaisById(any());

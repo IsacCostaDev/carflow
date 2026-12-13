@@ -79,7 +79,7 @@ public class Usuario {
             return true;
         if (!(o instanceof Usuario other))
             return false;
-        return id != null && Objects.equals(id, other.getId());
+        return getId() != null && Objects.equals(getId(), other.getId());
     }
 
     @Override

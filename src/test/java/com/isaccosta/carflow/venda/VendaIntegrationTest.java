@@ -2,6 +2,7 @@ package com.isaccosta.carflow.venda;
 
 import com.isaccosta.carflow.cliente.Cliente;
 import com.isaccosta.carflow.cliente.ClienteRepository;
+import com.isaccosta.carflow.common.exception.RecursoNaoEncontradoException;
 import com.isaccosta.carflow.preparacao.CategoriaCusto;
 import com.isaccosta.carflow.preparacao.CustoPreparacao;
 import com.isaccosta.carflow.preparacao.CustoPreparacaoRepository;
@@ -36,7 +37,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.YearMonth;
-import java.time.ZoneOffset;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
 
@@ -183,15 +184,15 @@ class VendaIntegrationTest {
 
                 // 3. Reconsulta via JOIN FETCH e DRE mensal: o histórico contábil deve
                 // permanecer intocado!
-                LocalDate hojeUtc = LocalDate.now(ZoneOffset.UTC);
-                List<VendaResponse> vendasDoDia = vendaService.listarPorPeriodo(hojeUtc, hojeUtc);
+                LocalDate hojeSp = LocalDate.now(ZoneId.of("America/Sao_Paulo"));
+                List<VendaResponse> vendasDoDia = vendaService.listarPorPeriodo(hojeSp, hojeSp);
                 assertThat(vendasDoDia).hasSize(1);
                 assertThat(vendasDoDia.getFirst().id()).isEqualTo(venda.id());
                 assertThat(vendasDoDia.getFirst().totalPreparacaoSnapshot()).isEqualByComparingTo("5000.00");
                 assertThat(vendasDoDia.getFirst().valorComissaoSnapshot()).isEqualByComparingTo("1500.00");
                 assertThat(vendasDoDia.getFirst().lucroLiquidoLojaSnapshot()).isEqualByComparingTo("13500.00");
 
-                YearMonth mesAtual = YearMonth.now(ZoneOffset.UTC);
+                YearMonth mesAtual = YearMonth.now(ZoneId.of("America/Sao_Paulo"));
                 DreResponse dre = vendaService.obterDreMensal(mesAtual.getYear(), mesAtual.getMonthValue());
                 assertThat(dre.quantidadeVendas()).isEqualTo(1L);
                 assertThat(dre.faturamentoBruto()).isEqualByComparingTo("120000.00");
@@ -221,7 +222,7 @@ class VendaIntegrationTest {
                                 new BigDecimal("2.00"));
 
                 assertThatThrownBy(() -> vendaService.registrarVenda(requestComClienteInexistente, vendedor.getEmail()))
-                                .isInstanceOf(IllegalArgumentException.class)
+                                .isInstanceOf(RecursoNaoEncontradoException.class)
                                 .hasMessageContaining("Cliente não encontrado");
 
                 // Prova o rollback: o veículo NÃO ficou VENDIDO no banco!

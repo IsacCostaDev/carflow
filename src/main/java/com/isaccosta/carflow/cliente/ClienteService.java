@@ -2,6 +2,9 @@ package com.isaccosta.carflow.cliente;
 
 import com.isaccosta.carflow.cliente.dto.CadastroClienteRequest;
 import com.isaccosta.carflow.cliente.dto.ClienteResponse;
+import com.isaccosta.carflow.common.exception.RecursoDuplicadoException;
+import com.isaccosta.carflow.common.exception.RecursoNaoEncontradoException;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -23,7 +26,7 @@ public class ClienteService {
         String cpfCnpjNormalizado = request.cpfCnpj().trim();
 
         if (clienteRepository.existsByCpfCnpj(cpfCnpjNormalizado)) {
-            throw new IllegalArgumentException(
+            throw new RecursoDuplicadoException(
                     "Já existe um cliente cadastrado com o CPF/CNPJ: %s".formatted(cpfCnpjNormalizado));
         }
 
@@ -51,7 +54,7 @@ public class ClienteService {
     @Transactional(readOnly = true)
     public ClienteResponse buscarPorId(UUID id) {
         Cliente cliente = clienteRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException(
+                .orElseThrow(() -> new RecursoNaoEncontradoException(
                         "Cliente não encontrado com o ID: %s".formatted(id)));
 
         return ClienteResponse.fromEntity(cliente);

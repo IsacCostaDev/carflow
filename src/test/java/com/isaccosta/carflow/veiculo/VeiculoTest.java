@@ -1,5 +1,6 @@
 package com.isaccosta.carflow.veiculo;
 
+import com.isaccosta.carflow.common.exception.RegraNegocioException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -67,7 +68,7 @@ class VeiculoTest {
         Veiculo veiculo = buildVeiculoValido(StatusVeiculo.EM_PREPARACAO);
 
         assertThatThrownBy(() -> veiculo.transitionTo(StatusVeiculo.VENDIDO))
-                .isInstanceOf(IllegalStateException.class)
+                .isInstanceOf(RegraNegocioException.class)
                 .hasMessageContaining("Transição de status inválida");
     }
 
@@ -77,11 +78,11 @@ class VeiculoTest {
         Veiculo veiculo = buildVeiculoValido(StatusVeiculo.VENDIDO);
 
         assertThatThrownBy(() -> veiculo.transitionTo(StatusVeiculo.DISPONIVEL))
-                .isInstanceOf(IllegalStateException.class)
+                .isInstanceOf(RegraNegocioException.class)
                 .hasMessageContaining("Transição de status inválida");
 
         assertThatThrownBy(() -> veiculo.transitionTo(StatusVeiculo.EM_PREPARACAO))
-                .isInstanceOf(IllegalStateException.class)
+                .isInstanceOf(RegraNegocioException.class)
                 .hasMessageContaining("Transição de status inválida");
     }
 

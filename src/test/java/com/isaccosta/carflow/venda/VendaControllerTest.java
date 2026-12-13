@@ -2,6 +2,8 @@ package com.isaccosta.carflow.venda;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.isaccosta.carflow.common.exception.GlobalExceptionHandler;
+import com.isaccosta.carflow.common.exception.RecursoNaoEncontradoException;
+import com.isaccosta.carflow.common.exception.RegraNegocioException;
 import com.isaccosta.carflow.security.JwtAuthenticationFilter;
 import com.isaccosta.carflow.security.JwtService;
 import com.isaccosta.carflow.security.SecurityConfig;
@@ -125,7 +127,7 @@ class VendaControllerTest {
                 UUID clienteId = UUID.randomUUID();
 
                 when(vendaService.registrarVenda(any(RegistrarVendaRequest.class), eq("ana@carflow.com")))
-                                .thenThrow(new IllegalStateException("Transição de status inválida"));
+                                .thenThrow(new RegraNegocioException("Transição de status inválida"));
 
                 mockMvc.perform(post("/api/v1/vendas")
                                 .contentType(MediaType.APPLICATION_JSON)
@@ -185,11 +187,45 @@ class VendaControllerTest {
         }
 
         @Test
-        @DisplayName("GET /api/v1/vendas/dre - Deve bloquear requisição sem autenticação com HTTP 403")
+        @DisplayName("GET /api/v1/vendas/dre - Deve bloquear requisição sem autenticação com HTTP 401")
         void shouldBlockUnauthenticatedRequests() throws Exception {
                 mockMvc.perform(get("/api/v1/vendas/dre")
                                 .param("ano", "2026")
                                 .param("mes", "3"))
                                 .andExpect(status().isUnauthorized());
+        }
+
+        @Test
+        @WithMockUser(username = "ana@carflow.com", roles = "GERENTE")
+        @DisplayName("POST /api/v1/vendas - Deve retornar HTTP 404 Not Found quando recurso não existir")
+        void shouldReturn404WhenResourceNotFound() throws Exception {
+                UUID veiculoId = UUID.randomUUID();
+                UUID clienteId = UUID.randomUUID();
+
+                when(vendaService.registrarVenda(any(RegistrarVendaRequest.class), eq("ana@carflow.com")))
+                                .thenThrow(new RecursoNaoEncontradoException("Veículo não encontrado"));
+
+                mockMvc.perform(post("/api/v1/vendas")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(objectMapper.writeValueAsString(buildRequestValido(veiculoId, clienteId))))
+                                .andExpect(status().isNotFound())
+                                .andExpect(jsonPath("$.title").value("Recurso Não Encontrado"))
+                                .andExpect(jsonPath("$.detail").value("Veículo não encontrado"));
+        }
+
+        @Test
+        @WithMockUser(username = "ana@carflow.com", roles = "GERENTE")
+        @DisplayName("GET /api/v1/vendas/dre - Deve retornar HTTP 500 seguro sem vazar detalhes em erro inesperado")
+        void shouldReturn500WithoutLeakingInternalDetailsOnUnexpectedError() throws Exception {
+                when(vendaService.obterDreMensal(2026, 3))
+                                .thenThrow(new IllegalStateException("segredo-interno-do-hibernate"));
+
+                mockMvc.perform(get("/api/v1/vendas/dre")
+                                .param("ano", "2026")
+                                .param("mes", "3"))
+                                .andExpect(status().isInternalServerError())
+                                .andExpect(jsonPath("$.title").value("Erro Interno do Servidor"))
+                                .andExpect(jsonPath("$.detail")
+                                                .value("Ocorreu um erro interno inesperado. Tente novamente mais tarde."));
         }
 }

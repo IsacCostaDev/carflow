@@ -42,7 +42,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.YearMonth;
-import java.time.ZoneOffset;
+import java.time.ZoneId;
 import java.util.Set;
 
 import static org.hamcrest.Matchers.nullValue;
@@ -280,10 +280,10 @@ class RbacIntegrationTest {
                 .andExpect(jsonPath("$.vendedorId").value(vendedor.getId().toString()))
                 .andExpect(jsonPath("$.vendedorNome").value("Pedro Vendedor"));
 
-        YearMonth hojeUtc = YearMonth.now(ZoneOffset.UTC);
+        YearMonth hojeSp = YearMonth.now(ZoneId.of("America/Sao_Paulo"));
         mockMvc.perform(get("/api/v1/vendas/dre")
-                .param("ano", String.valueOf(hojeUtc.getYear()))
-                .param("mes", String.valueOf(hojeUtc.getMonthValue()))
+                .param("ano", String.valueOf(hojeSp.getYear()))
+                .param("mes", String.valueOf(hojeSp.getMonthValue()))
                 .header("Authorization", "Bearer " + tokenGerente))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.quantidadeVendas").value(1));

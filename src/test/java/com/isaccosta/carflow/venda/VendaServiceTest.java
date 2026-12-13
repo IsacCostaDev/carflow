@@ -2,6 +2,8 @@ package com.isaccosta.carflow.venda;
 
 import com.isaccosta.carflow.cliente.Cliente;
 import com.isaccosta.carflow.cliente.ClienteRepository;
+import com.isaccosta.carflow.common.exception.ParametroInvalidoException;
+import com.isaccosta.carflow.common.exception.RegraNegocioException;
 import com.isaccosta.carflow.preparacao.CustoPreparacaoRepository;
 import com.isaccosta.carflow.tenant.LojaMembroRepository;
 import com.isaccosta.carflow.tenant.Usuario;
@@ -23,6 +25,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -179,7 +182,7 @@ class VendaServiceTest {
         when(veiculoRepository.findById(veiculoEmPreparacao.getId())).thenReturn(Optional.of(veiculoEmPreparacao));
 
         assertThatThrownBy(() -> vendaService.registrarVenda(request, "ana@carflow.com"))
-                .isInstanceOf(IllegalStateException.class)
+                .isInstanceOf(RegraNegocioException.class)
                 .hasMessageContaining("Transição de status inválida");
 
         verify(veiculoRepository, never()).saveAndFlush(any());
@@ -208,5 +211,23 @@ class VendaServiceTest {
         assertThat(dre.quantidadeVendas()).isEqualTo(2L);
         assertThat(dre.lucroLiquidoLoja()).isEqualByComparingTo("34000.00");
         assertThat(dre.ticketMedio()).isEqualByComparingTo("125000.00");
+
+        // Garante que o corte do mês respeita meia-noite de America/Sao_Paulo (UTC-3 = 03:00Z)
+        verify(vendaRepository).calcularDrePorPeriodo(
+                Instant.parse("2026-03-01T03:00:00Z"),
+                Instant.parse("2026-04-01T03:00:00Z"));
+    }
+
+    @Test
+    @DisplayName("Deve bloquear consulta de vendas com intervalo superior a 366 dias")
+    void shouldRejectPeriodGreaterThanOneYear() {
+        LocalDate inicio = LocalDate.of(2025, 1, 1);
+        LocalDate fim = LocalDate.of(2026, 2, 1);
+
+        assertThatThrownBy(() -> vendaService.listarPorPeriodo(inicio, fim))
+                .isInstanceOf(ParametroInvalidoException.class)
+                .hasMessageContaining("366 dias");
+
+        verify(vendaRepository, never()).findAllByPeriodo(any(), any());
     }
 }

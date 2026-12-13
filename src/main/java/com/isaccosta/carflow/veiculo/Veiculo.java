@@ -1,5 +1,6 @@
 package com.isaccosta.carflow.veiculo;
 
+import com.isaccosta.carflow.common.exception.RegraNegocioException;
 import com.isaccosta.carflow.common.util.IdGenerator;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -140,7 +141,7 @@ public class Veiculo {
 
     public void transitionTo(StatusVeiculo newStatus) {
         if (this.status == null || !this.status.canTransitionTo(newStatus)) {
-            throw new IllegalStateException(
+            throw new RegraNegocioException(
                     "Transição de status inválida: não é permitido alterar de %s para %s.".formatted(this.status,
                             newStatus));
         }
@@ -161,7 +162,7 @@ public class Veiculo {
             return true;
         if (!(o instanceof Veiculo other))
             return false;
-        return id != null && Objects.equals(id, other.id);
+        return getId() != null && Objects.equals(getId(), other.getId());
     }
 
     @Override

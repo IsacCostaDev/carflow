@@ -1,5 +1,7 @@
 package com.isaccosta.carflow.preparacao;
 
+import com.isaccosta.carflow.common.exception.RecursoNaoEncontradoException;
+import com.isaccosta.carflow.common.exception.RegraNegocioException;
 import com.isaccosta.carflow.preparacao.dto.CadastroCustoRequest;
 import com.isaccosta.carflow.preparacao.dto.CustoResponse;
 import com.isaccosta.carflow.preparacao.dto.ResumoFinanceiroVeiculoResponse;
@@ -95,7 +97,7 @@ class CustoPreparacaoServiceTest {
         when(veiculoRepository.findById(veiculoVendido.getId())).thenReturn(Optional.of(veiculoVendido));
 
         assertThatThrownBy(() -> custoPreparacaoService.adicionarCusto(veiculoVendido.getId(), request))
-                .isInstanceOf(IllegalStateException.class)
+                .isInstanceOf(RegraNegocioException.class)
                 .hasMessage("Não é permitido lançar custos de preparação para veículo já vendido.");
 
         verify(custoPreparacaoRepository, never()).save(any(CustoPreparacao.class));
@@ -110,7 +112,7 @@ class CustoPreparacaoServiceTest {
         when(veiculoRepository.findById(idInexistente)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> custoPreparacaoService.adicionarCusto(idInexistente, request))
-                .isInstanceOf(IllegalArgumentException.class)
+                .isInstanceOf(RecursoNaoEncontradoException.class)
                 .hasMessageContaining("Veículo não encontrado");
 
         verify(custoPreparacaoRepository, never()).save(any(CustoPreparacao.class));
@@ -150,7 +152,7 @@ class CustoPreparacaoServiceTest {
         when(veiculoRepository.existsById(idInexistente)).thenReturn(false);
 
         assertThatThrownBy(() -> custoPreparacaoService.listarCustosPorVeiculo(idInexistente))
-                .isInstanceOf(IllegalArgumentException.class)
+                .isInstanceOf(RecursoNaoEncontradoException.class)
                 .hasMessageContaining("Veículo não encontrado");
     }
 

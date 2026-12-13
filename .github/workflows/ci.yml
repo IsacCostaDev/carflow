@@ -9,7 +9,7 @@ on:
 
 jobs:
   build-and-test:
-    name: Build & Test (JDK 21 + Testcontainers)
+    name: Build, Test & JaCoCo (JDK 21 + Testcontainers)
     runs-on: ubuntu-latest
 
     steps:
@@ -26,5 +26,12 @@ jobs:
       - name: Grant execute permission for Maven Wrapper
         run: chmod +x mvnw
 
-      - name: Run build and full test suite
+      - name: Run build, test suite and JaCoCo coverage check
         run: ./mvnw -B clean verify
+
+      - name: Upload JaCoCo coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-report
+          path: target/site/jacoco/

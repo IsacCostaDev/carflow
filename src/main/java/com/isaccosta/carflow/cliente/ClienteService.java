@@ -1,5 +1,6 @@
 package com.isaccosta.carflow.cliente;
 
+import com.isaccosta.carflow.cliente.dto.AtualizarClienteRequest;
 import com.isaccosta.carflow.cliente.dto.CadastroClienteRequest;
 import com.isaccosta.carflow.cliente.dto.ClienteResponse;
 import com.isaccosta.carflow.common.exception.RecursoDuplicadoException;
@@ -58,5 +59,23 @@ public class ClienteService {
                         "Cliente não encontrado com o ID: %s".formatted(id)));
 
         return ClienteResponse.fromEntity(cliente);
+    }
+
+    @Transactional
+    public ClienteResponse atualizar(UUID id, AtualizarClienteRequest request) {
+        Cliente cliente = clienteRepository.findById(id)
+                .orElseThrow(() -> new RecursoNaoEncontradoException(
+                        "Cliente não encontrado com o ID: %s".formatted(id)));
+
+        String emailNormalizado = (request.email() != null && !request.email().isBlank())
+                ? request.email().trim().toLowerCase()
+                : null;
+
+        cliente.setNome(request.nome().trim());
+        cliente.setTelefone(request.telefone().trim());
+        cliente.setEmail(emailNormalizado);
+
+        Cliente atualizado = clienteRepository.save(cliente);
+        return ClienteResponse.fromEntity(atualizado);
     }
 }

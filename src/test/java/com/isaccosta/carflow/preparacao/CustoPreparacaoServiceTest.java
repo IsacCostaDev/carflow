@@ -177,4 +177,50 @@ class CustoPreparacaoServiceTest {
         // Margem Projetada = 120.000,00 - 108.500,50 = 11.499,50
         assertThat(resumo.margemProjetada()).isEqualByComparingTo("11499.50");
     }
+
+    @Test
+    @DisplayName("Deve remover custo de preparação de veículo não vendido")
+    void shouldRemoverCustoDeVeiculoNaoVendido() {
+        Veiculo veiculo = buildVeiculo(StatusVeiculo.EM_PREPARACAO);
+        UUID custoId = UUID.randomUUID();
+        CustoPreparacao custo = CustoPreparacao.builder()
+                .id(custoId)
+                .veiculo(veiculo)
+                .categoria(CategoriaCusto.MANUTENCAO)
+                .descricao("Alinhamento")
+                .valor(new BigDecimal("150.00"))
+                .dataRealizacao(LocalDate.now())
+                .build();
+
+        when(custoPreparacaoRepository.findByIdAndVeiculoId(custoId, veiculo.getId()))
+                .thenReturn(Optional.of(custo));
+
+        custoPreparacaoService.removerCusto(veiculo.getId(), custoId);
+
+        verify(custoPreparacaoRepository).delete(custo);
+    }
+
+    @Test
+    @DisplayName("Deve impedir remoção de custo de veículo já vendido")
+    void shouldBlockRemoverCustoDeVeiculoVendido() {
+        Veiculo vendido = buildVeiculo(StatusVeiculo.VENDIDO);
+        UUID custoId = UUID.randomUUID();
+        CustoPreparacao custo = CustoPreparacao.builder()
+                .id(custoId)
+                .veiculo(vendido)
+                .categoria(CategoriaCusto.MANUTENCAO)
+                .descricao("Alinhamento")
+                .valor(new BigDecimal("150.00"))
+                .dataRealizacao(LocalDate.now())
+                .build();
+
+        when(custoPreparacaoRepository.findByIdAndVeiculoId(custoId, vendido.getId()))
+                .thenReturn(Optional.of(custo));
+
+        assertThatThrownBy(() -> custoPreparacaoService.removerCusto(vendido.getId(), custoId))
+                .isInstanceOf(RegraNegocioException.class)
+                .hasMessageContaining("já vendido");
+
+        verify(custoPreparacaoRepository, never()).delete(any());
+    }
 }

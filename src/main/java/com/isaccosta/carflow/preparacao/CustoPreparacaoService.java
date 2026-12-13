@@ -85,4 +85,18 @@ public class CustoPreparacaoService {
                 veiculo.getPrecoAnuncio(),
                 margemProjetada);
     }
+
+    @Transactional
+    public void removerCusto(UUID veiculoId, UUID custoId) {
+        CustoPreparacao custo = custoPreparacaoRepository.findByIdAndVeiculoId(custoId, veiculoId)
+                .orElseThrow(() -> new RecursoNaoEncontradoException(
+                        "Custo de preparação não encontrado com o ID: %s".formatted(custoId)));
+
+        if (custo.getVeiculo().getStatus() == StatusVeiculo.VENDIDO) {
+            throw new RegraNegocioException(
+                    "Não é permitido remover custos de preparação de veículo já vendido.");
+        }
+
+        custoPreparacaoRepository.delete(custo);
+    }
 }

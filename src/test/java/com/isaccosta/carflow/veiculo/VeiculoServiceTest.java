@@ -1,9 +1,12 @@
 package com.isaccosta.carflow.veiculo;
 
+import com.isaccosta.carflow.common.exception.ParametroInvalidoException;
 import com.isaccosta.carflow.common.exception.RecursoDuplicadoException;
 import com.isaccosta.carflow.common.exception.RecursoNaoEncontradoException;
 import com.isaccosta.carflow.common.exception.RegraNegocioException;
+import com.isaccosta.carflow.tenant.LojaRepository;
 import com.isaccosta.carflow.tenant.TenantContext;
+import com.isaccosta.carflow.veiculo.dto.AtualizarVeiculoRequest;
 import com.isaccosta.carflow.veiculo.dto.CadastroVeiculoRequest;
 import com.isaccosta.carflow.veiculo.dto.CatalogoPublicoResponse;
 import com.isaccosta.carflow.veiculo.dto.VeiculoResponse;
@@ -16,6 +19,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.transaction.PlatformTransactionManager;
 
 import java.math.BigDecimal;
@@ -41,6 +46,9 @@ class VeiculoServiceTest {
 
     @Mock
     private OpcionalRepository opcionalRepository;
+
+    @Mock
+    private LojaRepository lojaRepository;
 
     @Mock
     private PlatformTransactionManager transactionManager;
@@ -201,6 +209,38 @@ class VeiculoServiceTest {
     }
 
     @Test
+    @DisplayName("Deve bloquear edição de veículo já vendido")
+    void shouldBlockUpdateWhenVehicleIsSold() {
+        UUID id = UUID.randomUUID();
+        Veiculo vendido = buildVeiculoMock();
+        vendido.setStatus(StatusVeiculo.VENDIDO);
+        when(veiculoRepository.findWithOpcionaisById(id)).thenReturn(Optional.of(vendido));
+
+        AtualizarVeiculoRequest request = new AtualizarVeiculoRequest(
+                "Toyota", "Corolla", "Altis", 2023, 2024, "Preto", 20000,
+                Combustivel.FLEX, Cambio.AUTOMATICO,
+                new BigDecimal("120000.00"), new BigDecimal("140000.00"), "Atualizado", Set.of());
+
+        assertThatThrownBy(() -> veiculoService.atualizar(id, request))
+                .isInstanceOf(RegraNegocioException.class)
+                .hasMessageContaining("já vendido");
+    }
+
+    @Test
+    @DisplayName("Deve rejeitar cadastro quando anoModelo for anterior a anoFabricacao")
+    void shouldRejectWhenAnoModeloBeforeAnoFabricacao() {
+        CadastroVeiculoRequest request = new CadastroVeiculoRequest(
+                "Toyota", "Corolla", null, 2025, 2024, "BRA2E19", "9BRBL42E0P0123456",
+                "Prata", 0, Combustivel.FLEX, Cambio.AUTOMATICO,
+                new BigDecimal("120000.00"), new BigDecimal("135000.00"), null, Set.of());
+
+        assertThatThrownBy(() -> veiculoService.cadastrar(request))
+                .isInstanceOf(ParametroInvalidoException.class)
+                .hasMessageContaining("ano do modelo");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
     @DisplayName("Deve listar catálogo com o tenant da loja ativo durante a consulta e restaurá-lo no final")
     void shouldListPublicCatalogAndCleanTenantContext() {
         UUID lojaId = UUID.randomUUID();
@@ -208,7 +248,7 @@ class VeiculoServiceTest {
         veiculoDisponivel.setStatus(StatusVeiculo.DISPONIVEL);
 
         Page<Veiculo> paginaMock = new PageImpl<>(List.of(veiculoDisponivel));
-        when(veiculoRepository.findByStatus(eq(StatusVeiculo.DISPONIVEL), any())).thenAnswer(invocation -> {
+        when(veiculoRepository.findAll(any(Specification.class), any(Pageable.class))).thenAnswer(invocation -> {
             // Durante a consulta, o tenant DEVE ser o da loja do catálogo
             assertThat(TenantContext.getTenantId()).isEqualTo(lojaId);
             return paginaMock;

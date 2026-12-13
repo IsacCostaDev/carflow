@@ -7,6 +7,7 @@ import com.isaccosta.carflow.preparacao.dto.ResumoFinanceiroVeiculoResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -52,5 +53,13 @@ public class CustoPreparacaoController {
     @GetMapping("/financeiro-resumo")
     public ResponseEntity<ResumoFinanceiroVeiculoResponse> obterResumoFinanceiro(@PathVariable UUID veiculoId) {
         return ResponseEntity.ok(custoPreparacaoService.obterResumoFinanceiro(veiculoId));
+    }
+
+    @DeleteMapping("/custos/{custoId}")
+    public ResponseEntity<Void> removerCusto(
+            @PathVariable UUID veiculoId,
+            @PathVariable UUID custoId) {
+        custoPreparacaoService.removerCusto(veiculoId, custoId);
+        return ResponseEntity.noContent().build();
     }
 }

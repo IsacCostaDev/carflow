@@ -35,4 +35,25 @@ public interface LojaMembroRepository extends JpaRepository<LojaMembro, UUID> {
     Optional<LojaMembro> findActiveMembership(@Param("usuarioId") UUID usuarioId, @Param("lojaId") UUID lojaId);
 
     boolean existsByLojaIdAndUsuarioIdAndAtivoTrue(UUID lojaId, UUID usuarioId);
+
+    boolean existsByLojaIdAndUsuarioId(UUID lojaId, UUID usuarioId);
+
+    long countByLojaIdAndRoleAndAtivoTrue(UUID lojaId, Role role);
+
+    @Query("""
+            SELECT m FROM LojaMembro m
+            JOIN FETCH m.usuario u
+            WHERE m.loja.id = :lojaId
+            ORDER BY m.createdAt ASC
+            """)
+    List<LojaMembro> findAllByLojaIdWithUsuario(@Param("lojaId") UUID lojaId);
+
+    @Query("""
+            SELECT m FROM LojaMembro m
+            JOIN FETCH m.usuario u
+            JOIN FETCH m.loja l
+            WHERE m.id = :membroId
+              AND l.id = :lojaId
+            """)
+    Optional<LojaMembro> findByIdAndLojaId(@Param("membroId") UUID membroId, @Param("lojaId") UUID lojaId);
 }

@@ -8,6 +8,7 @@ import com.isaccosta.carflow.security.SecurityConfig;
 import com.isaccosta.carflow.veiculo.dto.AtualizarStatusVeiculoRequest;
 import com.isaccosta.carflow.veiculo.dto.CadastroVeiculoRequest;
 import com.isaccosta.carflow.veiculo.dto.CatalogoPublicoResponse;
+import com.isaccosta.carflow.veiculo.dto.VeiculoFiltro;
 import com.isaccosta.carflow.veiculo.dto.VeiculoResponse;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -167,7 +168,7 @@ class VeiculoControllerTest {
                                 "Excelente estado",
                                 Set.of("Teto Solar"));
 
-                when(veiculoService.listarCatalogoPublico(eq(lojaId), any()))
+                when(veiculoService.listarCatalogoPublico(eq(lojaId), any(VeiculoFiltro.class), any()))
                                 .thenReturn(new PageImpl<>(List.of(catalogoItem)));
 
                 mockMvc.perform(get("/api/v1/catalogo/{lojaId}", lojaId))

@@ -172,7 +172,8 @@ class VendaControllerTest {
                                 new BigDecimal("40000.00"),
                                 new BigDecimal("6000.00"),
                                 new BigDecimal("34000.00"),
-                                new BigDecimal("125000.00"));
+                                new BigDecimal("125000.00"),
+                                new BigDecimal("14.5"));
 
                 when(vendaService.obterDreMensal(2026, 3)).thenReturn(dre);
 
@@ -183,7 +184,8 @@ class VendaControllerTest {
                                 .andExpect(jsonPath("$.ano").value(2026))
                                 .andExpect(jsonPath("$.mes").value(3))
                                 .andExpect(jsonPath("$.lucroLiquidoLoja").value(34000.00))
-                                .andExpect(jsonPath("$.ticketMedio").value(125000.00));
+                                .andExpect(jsonPath("$.ticketMedio").value(125000.00))
+                                .andExpect(jsonPath("$.tempoMedioGiroDias").value(14.5));
         }
 
         @Test

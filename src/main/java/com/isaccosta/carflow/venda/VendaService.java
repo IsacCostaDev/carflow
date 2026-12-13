@@ -6,6 +6,7 @@ import com.isaccosta.carflow.common.exception.ParametroInvalidoException;
 import com.isaccosta.carflow.common.exception.RecursoNaoEncontradoException;
 import com.isaccosta.carflow.preparacao.CustoPreparacaoRepository;
 import com.isaccosta.carflow.tenant.LojaMembroRepository;
+import com.isaccosta.carflow.tenant.TenantContext;
 import com.isaccosta.carflow.tenant.Usuario;
 import com.isaccosta.carflow.tenant.UsuarioRepository;
 import com.isaccosta.carflow.veiculo.StatusVeiculo;
@@ -13,6 +14,7 @@ import com.isaccosta.carflow.veiculo.Veiculo;
 import com.isaccosta.carflow.veiculo.VeiculoRepository;
 import com.isaccosta.carflow.venda.dto.DreAggregation;
 import com.isaccosta.carflow.venda.dto.DreResponse;
+import com.isaccosta.carflow.venda.dto.RankingVendedorResponse;
 import com.isaccosta.carflow.venda.dto.RegistrarVendaRequest;
 import com.isaccosta.carflow.venda.dto.VendaResponse;
 import org.springframework.security.access.AccessDeniedException;
@@ -26,6 +28,7 @@ import java.time.YearMonth;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.UUID;
 
 @Service
 public class VendaService {
@@ -143,6 +146,23 @@ public class VendaService {
         Instant fim = periodo.plusMonths(1).atDay(1).atStartOfDay(ZONA_CONTABIL).toInstant();
 
         DreAggregation aggregation = vendaRepository.calcularDrePorPeriodo(inicio, fim);
-        return DreResponse.from(ano, mes, aggregation);
+        UUID lojaId = TenantContext.getTenantId();
+        BigDecimal tempoMedioGiro = (aggregation.quantidadeVendas() > 0 && lojaId != null)
+                ? vendaRepository.calcularTempoMedioGiroDias(lojaId, inicio, fim)
+                : BigDecimal.ZERO;
+        return DreResponse.from(ano, mes, aggregation, tempoMedioGiro);
+    }
+
+    @Transactional(readOnly = true)
+    public List<RankingVendedorResponse> obterRankingVendedores(int ano, int mes) {
+        if (mes < 1 || mes > 12) {
+            throw new ParametroInvalidoException("O mês deve estar entre 1 e 12.");
+        }
+
+        YearMonth periodo = YearMonth.of(ano, mes);
+        Instant inicio = periodo.atDay(1).atStartOfDay(ZONA_CONTABIL).toInstant();
+        Instant fim = periodo.plusMonths(1).atDay(1).atStartOfDay(ZONA_CONTABIL).toInstant();
+
+        return vendaRepository.calcularRankingVendedores(inicio, fim);
     }
 }

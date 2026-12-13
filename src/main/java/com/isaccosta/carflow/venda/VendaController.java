@@ -1,6 +1,7 @@
 package com.isaccosta.carflow.venda;
 
 import com.isaccosta.carflow.venda.dto.DreResponse;
+import com.isaccosta.carflow.venda.dto.RankingVendedorResponse;
 import com.isaccosta.carflow.venda.dto.RegistrarVendaRequest;
 import com.isaccosta.carflow.venda.dto.VendaResponse;
 import jakarta.validation.Valid;
@@ -64,10 +65,18 @@ public class VendaController {
     }
 
     @GetMapping("/dre")
-    @Operation(summary = "Obter DRE mensal", description = "Calcula faturamento bruto, custos, comissões, lucro líquido e ticket médio do mês informado.")
+    @Operation(summary = "Obter DRE mensal", description = "Calcula faturamento bruto, custos, comissões, lucro líquido, ticket médio e tempo médio de giro em pátio do mês informado.")
     public ResponseEntity<DreResponse> obterDreMensal(
             @RequestParam int ano,
             @RequestParam int mes) {
         return ResponseEntity.ok(vendaService.obterDreMensal(ano, mes));
+    }
+
+    @GetMapping("/ranking-vendedores")
+    @Operation(summary = "Ranking mensal de vendedores", description = "Agrupa vendas, faturamento, comissões e lucro líquido gerado por vendedor no mês informado.")
+    public ResponseEntity<List<RankingVendedorResponse>> obterRankingVendedores(
+            @RequestParam int ano,
+            @RequestParam int mes) {
+        return ResponseEntity.ok(vendaService.obterRankingVendedores(ano, mes));
     }
 }

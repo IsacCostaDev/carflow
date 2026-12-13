@@ -14,11 +14,17 @@ public record DreResponse(
         BigDecimal margemBrutaTotal,
         BigDecimal totalComissoes,
         BigDecimal lucroLiquidoLoja,
-        BigDecimal ticketMedio) {
-    public static DreResponse from(int ano, int mes, DreAggregation agg) {
+        BigDecimal ticketMedio,
+        BigDecimal tempoMedioGiroDias) {
+
+    public static DreResponse from(int ano, int mes, DreAggregation agg, BigDecimal tempoMedioGiroDias) {
         BigDecimal ticketMedio = agg.quantidadeVendas() > 0
                 ? agg.faturamentoBruto().divide(BigDecimal.valueOf(agg.quantidadeVendas()), 2, RoundingMode.HALF_EVEN)
                 : BigDecimal.ZERO.setScale(2, RoundingMode.HALF_EVEN);
+
+        BigDecimal giroFormatado = (tempoMedioGiroDias != null && agg.quantidadeVendas() > 0)
+                ? tempoMedioGiroDias.setScale(1, RoundingMode.HALF_EVEN)
+                : BigDecimal.ZERO.setScale(1, RoundingMode.HALF_EVEN);
 
         return new DreResponse(
                 ano,
@@ -31,6 +37,7 @@ public record DreResponse(
                 agg.margemBrutaTotal(),
                 agg.totalComissoes(),
                 agg.lucroLiquidoLoja(),
-                ticketMedio);
+                ticketMedio,
+                giroFormatado);
     }
 }

@@ -1,6 +1,7 @@
 package com.isaccosta.carflow.veiculo;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.isaccosta.carflow.common.config.WebConfig;
 import com.isaccosta.carflow.security.JwtAuthenticationFilter;
 import com.isaccosta.carflow.security.JwtService;
 import com.isaccosta.carflow.security.SecurityConfig;
@@ -36,7 +37,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(controllers = { VeiculoController.class, CatalogoController.class })
-@Import({ SecurityConfig.class, JwtAuthenticationFilter.class })
+@Import({ SecurityConfig.class, JwtAuthenticationFilter.class, WebConfig.class })
 class VeiculoControllerTest {
 
         @Autowired

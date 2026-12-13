@@ -115,7 +115,7 @@ class CatalogoIntegrationTest {
     void anonimoDeveVerCatalogoDaLoja() throws Exception {
         mockMvc.perform(get("/api/v1/catalogo/{lojaId}", lojaA.getId()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.page.totalElements").value(1))
                 .andExpect(jsonPath("$.content[0].modelo").value("Gol"));
     }
 
@@ -127,7 +127,7 @@ class CatalogoIntegrationTest {
         mockMvc.perform(get("/api/v1/catalogo/{lojaId}", lojaA.getId())
                 .header("Authorization", "Bearer " + tokenLojaB))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.page.totalElements").value(1))
                 .andExpect(jsonPath("$.content[0].modelo").value("Gol"));
     }
 

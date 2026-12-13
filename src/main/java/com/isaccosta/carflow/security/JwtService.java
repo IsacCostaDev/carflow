@@ -1,5 +1,6 @@
 package com.isaccosta.carflow.security;
 
+import com.isaccosta.carflow.common.util.IdGenerator;
 import com.isaccosta.carflow.tenant.Usuario;
 import com.isaccosta.carflow.tenant.LojaMembro;
 import io.jsonwebtoken.Claims;
@@ -33,6 +34,10 @@ public class JwtService {
 
     @Value("${security.jwt.refresh-token-expiration-ms}")
     private long refreshTokenExpirationMs;
+
+    public long getRefreshTokenExpirationMs() {
+        return refreshTokenExpirationMs;
+    }
 
     public String generateAccessToken(Usuario usuario, LojaMembro membro) {
         return buildToken(usuario, membro, accessTokenExpirationMs, TYPE_ACCESS);
@@ -80,6 +85,7 @@ public class JwtService {
         long now = System.currentTimeMillis();
 
         return Jwts.builder()
+                .id(IdGenerator.v7().toString())
                 .subject(usuario.getId().toString())
                 .claim("loja_id", membro.getLoja().getId().toString())
                 .claim("email", usuario.getEmail())

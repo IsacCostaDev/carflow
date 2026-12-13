@@ -63,6 +63,9 @@ class AuthFlowIntegrationTest {
     private PasswordEncoder passwordEncoder;
 
     @Autowired
+    private LoginRateLimiter loginRateLimiter;
+
+    @Autowired
     private JdbcClient jdbcClient;
 
     private Loja lojaMatriz;
@@ -71,6 +74,8 @@ class AuthFlowIntegrationTest {
 
     @BeforeEach
     void setUp() {
+        loginRateLimiter.clearAll();
+        jdbcClient.sql("DELETE FROM refresh_tokens").update();
         jdbcClient.sql("DELETE FROM vendas").update();
         jdbcClient.sql("DELETE FROM custos_preparacao").update();
         jdbcClient.sql("DELETE FROM veiculos").update();
@@ -256,5 +261,85 @@ class AuthFlowIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.lojaAtualId").value(novaLoja.getId().toString()))
                 .andExpect(jsonPath("$.roleAtual").value("VENDEDOR"));
+    }
+
+    @Test
+    @DisplayName("Rotação de refresh token: reuso de token antigo deve revogar toda a família de sessão")
+    void deveDetectarReusoDeRefreshTokenERevogarTodaFamilia() throws Exception {
+        String loginBody = mockMvc.perform(post("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new LoginRequest("isac@security.com", "SenhaForte@123"))))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        String refresh1 = objectMapper.readTree(loginBody).get("refreshToken").asText();
+
+        // Renovação legítima #1: consome refresh1 e devolve refresh2 na mesma família
+        String refreshBody = mockMvc.perform(post("/api/v1/auth/refresh")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new RefreshTokenRequest(refresh1))))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        String refresh2 = objectMapper.readTree(refreshBody).get("refreshToken").asText();
+
+        // Reuso suspeito de refresh1 -> 401 E revoga toda a família (incluindo refresh2!)
+        mockMvc.perform(post("/api/v1/auth/refresh")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new RefreshTokenRequest(refresh1))))
+                .andExpect(status().isUnauthorized());
+
+        // refresh2 da família comprometida agora também deve ser rejeitado com 401
+        mockMvc.perform(post("/api/v1/auth/refresh")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new RefreshTokenRequest(refresh2))))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("Logout deve revogar o refresh token imediatamente retornando 204 No Content")
+    void deveRevogarSessaoNoLogout() throws Exception {
+        String loginBody = mockMvc.perform(post("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new LoginRequest("isac@security.com", "SenhaForte@123"))))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        String refreshToken = objectMapper.readTree(loginBody).get("refreshToken").asText();
+
+        mockMvc.perform(post("/api/v1/auth/logout")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new RefreshTokenRequest(refreshToken))))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(post("/api/v1/auth/refresh")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new RefreshTokenRequest(refreshToken))))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("Rate limit deve bloquear com 429 Too Many Requests após 5 falhas consecutivas de login")
+    void deveBloquearForcaBrutaCom429() throws Exception {
+        LoginRequest senhaErrada = new LoginRequest("isac@security.com", "SenhaInvalida!");
+
+        for (int i = 0; i < 5; i++) {
+            mockMvc.perform(post("/api/v1/auth/login")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(senhaErrada)))
+                    .andExpect(status().isUnauthorized());
+        }
+
+        mockMvc.perform(post("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(senhaErrada)))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.title").value("Muitas Requisições"));
     }
 }

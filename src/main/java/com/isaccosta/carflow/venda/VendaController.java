@@ -7,6 +7,7 @@ import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -26,6 +27,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/v1/vendas")
 @Tag(name = "Vendas & DRE", description = "Fechamento atômico de vendas, consulta por período e DRE mensal")
+@PreAuthorize("hasAnyRole('DONO', 'GERENTE')")
 public class VendaController {
 
     private final VendaService vendaService;

@@ -60,7 +60,7 @@ class VendaControllerTest {
         }
 
         @Test
-        @WithMockUser(username = "ana@carflow.com")
+        @WithMockUser(username = "ana@carflow.com", roles = "GERENTE")
         @DisplayName("POST /api/v1/vendas - Deve registrar venda usando vendedor do JWT e retornar 201 Created")
         void shouldRegisterSaleAndReturn201() throws Exception {
                 UUID vendaId = UUID.randomUUID();
@@ -100,7 +100,7 @@ class VendaControllerTest {
         }
 
         @Test
-        @WithMockUser(username = "ana@carflow.com")
+        @WithMockUser(username = "ana@carflow.com", roles = "GERENTE")
         @DisplayName("POST /api/v1/vendas - Deve retornar HTTP 409 Conflict em venda simultânea (lock otimista)")
         void shouldReturn409ConflictOnOptimisticLockFailure() throws Exception {
                 UUID veiculoId = UUID.randomUUID();
@@ -118,7 +118,7 @@ class VendaControllerTest {
         }
 
         @Test
-        @WithMockUser(username = "ana@carflow.com")
+        @WithMockUser(username = "ana@carflow.com", roles = "GERENTE")
         @DisplayName("POST /api/v1/vendas - Deve retornar HTTP 422 quando veículo não puder ser vendido")
         void shouldReturn422WhenVehicleCannotBeSold() throws Exception {
                 UUID veiculoId = UUID.randomUUID();
@@ -135,7 +135,7 @@ class VendaControllerTest {
         }
 
         @Test
-        @WithMockUser(username = "ana@carflow.com")
+        @WithMockUser(username = "ana@carflow.com", roles = "GERENTE")
         @DisplayName("POST /api/v1/vendas - Deve retornar HTTP 400 com mapa de erros quando payload for inválido")
         void shouldReturn400WithFieldErrorsWhenPayloadIsInvalid() throws Exception {
                 RegistrarVendaRequest payloadInvalido = new RegistrarVendaRequest(
@@ -156,7 +156,7 @@ class VendaControllerTest {
         }
 
         @Test
-        @WithMockUser(username = "ana@carflow.com")
+        @WithMockUser(username = "ana@carflow.com", roles = "GERENTE")
         @DisplayName("GET /api/v1/vendas/dre - Deve retornar DRE mensal com HTTP 200 OK")
         void shouldReturnMonthlyDreWith200() throws Exception {
                 DreResponse dre = new DreResponse(

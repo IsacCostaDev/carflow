@@ -96,7 +96,7 @@ class VeiculoControllerTest {
         }
 
         @Test
-        @WithMockUser
+        @WithMockUser(roles = "GERENTE")
         @DisplayName("POST /api/v1/veiculos - Deve cadastrar veículo e retornar HTTP 201 com Location")
         void shouldRegisterVehicleAndReturn201() throws Exception {
                 UUID idGerado = UUID.randomUUID();
@@ -113,7 +113,7 @@ class VeiculoControllerTest {
         }
 
         @Test
-        @WithMockUser
+        @WithMockUser(roles = "GERENTE")
         @DisplayName("POST /api/v1/veiculos - Deve retornar HTTP 400 quando campos obrigatórios estiverem inválidos")
         void shouldReturn400WhenPayloadIsInvalid() throws Exception {
                 // Envia campos em branco e valores negativos
@@ -178,7 +178,7 @@ class VeiculoControllerTest {
         }
 
         @Test
-        @WithMockUser
+        @WithMockUser(roles = "VENDEDOR")
         @DisplayName("PATCH /api/v1/veiculos/{id}/status - Deve atualizar status com sucesso")
         void shouldUpdateStatusSuccessfully() throws Exception {
                 UUID id = UUID.randomUUID();

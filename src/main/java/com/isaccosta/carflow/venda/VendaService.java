@@ -61,9 +61,13 @@ public class VendaService {
                 .orElseThrow(() -> new IllegalArgumentException(
                         "Cliente não encontrado com o ID: %s".formatted(request.clienteId())));
 
-        Usuario vendedor = usuarioRepository.findByEmailIgnoreCase(emailVendedor)
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "Vendedor não encontrado com o e-mail: %s".formatted(emailVendedor)));
+        Usuario vendedor = (request.vendedorId() != null)
+                ? usuarioRepository.findById(request.vendedorId())
+                        .orElseThrow(() -> new IllegalArgumentException(
+                                "Vendedor não encontrado com o ID: %s".formatted(request.vendedorId())))
+                : usuarioRepository.findByEmailIgnoreCase(emailVendedor)
+                        .orElseThrow(() -> new IllegalArgumentException(
+                                "Vendedor não encontrado com o e-mail: %s".formatted(emailVendedor)));
 
         if (!lojaMembroRepository.existsByLojaIdAndUsuarioIdAndAtivoTrue(veiculo.getLojaId(), vendedor.getId())) {
             throw new AccessDeniedException("O vendedor não possui vínculo ativo nesta loja.");

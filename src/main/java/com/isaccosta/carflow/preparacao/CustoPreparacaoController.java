@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 import java.net.URI;
 import java.util.List;
@@ -22,6 +23,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/veiculos/{veiculoId}")
 @Tag(name = "Custos de Preparação", description = "Lançamento de despesas de reforma e resumo financeiro do veículo")
+@PreAuthorize("hasAnyRole('DONO', 'GERENTE')")
 public class CustoPreparacaoController {
 
     private final CustoPreparacaoService custoPreparacaoService;

@@ -49,7 +49,7 @@ class CustoPreparacaoControllerTest {
         private JwtService jwtService;
 
         @Test
-        @WithMockUser
+        @WithMockUser(roles = "GERENTE")
         @DisplayName("POST /api/v1/veiculos/{id}/custos - Deve cadastrar despesa e retornar 201 Created com header Location")
         void shouldAdicionarCustoComSucesso() throws Exception {
                 UUID veiculoId = UUID.randomUUID();
@@ -89,7 +89,7 @@ class CustoPreparacaoControllerTest {
         }
 
         @Test
-        @WithMockUser
+        @WithMockUser(roles = "GERENTE")
         @DisplayName("POST /api/v1/veiculos/{id}/custos - Deve validar Bean Validation e retornar 400 Bad Request")
         void shouldFailWhenAdicionarCustoComPayloadInvalido() throws Exception {
                 UUID veiculoId = UUID.randomUUID();
@@ -108,7 +108,7 @@ class CustoPreparacaoControllerTest {
         }
 
         @Test
-        @WithMockUser
+        @WithMockUser(roles = "GERENTE")
         @DisplayName("GET /api/v1/veiculos/{id}/custos - Deve retornar histórico de despesas com 200 OK")
         void shouldListarCustosPorVeiculo() throws Exception {
                 UUID veiculoId = UUID.randomUUID();
@@ -133,7 +133,7 @@ class CustoPreparacaoControllerTest {
         }
 
         @Test
-        @WithMockUser
+        @WithMockUser(roles = "GERENTE")
         @DisplayName("GET /api/v1/veiculos/{id}/financeiro-resumo - Deve retornar resumo de margem com 200 OK")
         void shouldObterResumoFinanceiro() throws Exception {
                 UUID veiculoId = UUID.randomUUID();

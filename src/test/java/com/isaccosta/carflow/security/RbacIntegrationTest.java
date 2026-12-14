@@ -252,11 +252,21 @@ class RbacIntegrationTest {
         mockMvc.perform(get("/api/v1/clientes")
                 .header("Authorization", "Bearer " + tokenVendedor))
                 .andExpect(status().isOk());
+
+        // VENDEDOR NÃO pode usar sort=precoCompra para inferir custo de compra (side-channel)
+        mockMvc.perform(get("/api/v1/veiculos")
+                .param("sort", "precoCompra,asc")
+                .header("Authorization", "Bearer " + tokenVendedor))
+                .andExpect(status().isBadRequest());
     }
 
     @Test
-    @DisplayName("GERENTE enxerga custos, fecha venda atribuindo ao vendedor (4A) e acessa o DRE")
+    @DisplayName("GERENTE enxerga custos, ordena por precoCompra, fecha venda atribuindo ao vendedor (4A) e acessa o DRE")
     void gerenteAcessaDadosSensiveisEFechaVendaParaVendedor() throws Exception {
+        mockMvc.perform(get("/api/v1/veiculos")
+                .param("sort", "precoCompra,asc")
+                .header("Authorization", "Bearer " + tokenGerente))
+                .andExpect(status().isOk());
         mockMvc.perform(get("/api/v1/veiculos/{id}", veiculo.getId())
                 .header("Authorization", "Bearer " + tokenGerente))
                 .andExpect(status().isOk())

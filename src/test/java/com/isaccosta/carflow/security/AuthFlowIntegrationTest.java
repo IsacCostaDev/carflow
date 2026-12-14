@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.isaccosta.carflow.security.dto.LoginRequest;
 import com.isaccosta.carflow.security.dto.RefreshTokenRequest;
+import com.isaccosta.carflow.security.dto.RegistrarLojaRequest;
 import com.isaccosta.carflow.security.dto.TrocarLojaRequest;
 import com.isaccosta.carflow.tenant.Loja;
 import com.isaccosta.carflow.tenant.LojaMembro;
@@ -325,21 +326,42 @@ class AuthFlowIntegrationTest {
     }
 
     @Test
-    @DisplayName("Rate limit deve bloquear com 429 Too Many Requests após 5 falhas consecutivas de login")
+    @DisplayName("Rate limit por IP+e-mail deve bloquear IP atacante (429) sem bloquear dono legítimo em outro IP e proteger /registrar-loja")
     void deveBloquearForcaBrutaCom429() throws Exception {
         LoginRequest senhaErrada = new LoginRequest("isac@security.com", "SenhaInvalida!");
 
         for (int i = 0; i < 5; i++) {
             mockMvc.perform(post("/api/v1/auth/login")
+                    .header("X-Forwarded-For", "10.0.0.1")
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(objectMapper.writeValueAsString(senhaErrada)))
                     .andExpect(status().isUnauthorized());
         }
 
+        // IP atacante recebe 429
         mockMvc.perform(post("/api/v1/auth/login")
+                .header("X-Forwarded-For", "10.0.0.1")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(senhaErrada)))
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.title").value("Muitas Requisições"));
+
+        // Usuário legítimo em outro IP NÃO sofre lockout direcionado!
+        mockMvc.perform(post("/api/v1/auth/login")
+                .header("X-Forwarded-For", "10.0.0.2")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new LoginRequest("isac@security.com", "SenhaForte@123"))))
+                .andExpect(status().isOk());
+
+        // /registrar-loja também respeita o mesmo rate limit (impede bypass de força bruta)
+        RegistrarLojaRequest tentativaBypass = new RegistrarLojaRequest(
+                "Bypass Ltda", "Bypass", "88888888000188", "11911112222", "bypass-loja",
+                "Atacante", "isac@security.com", "SenhaInvalida!");
+
+        mockMvc.perform(post("/api/v1/auth/registrar-loja")
+                .header("X-Forwarded-For", "10.0.0.1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(tentativaBypass)))
+                .andExpect(status().isTooManyRequests());
     }
 }

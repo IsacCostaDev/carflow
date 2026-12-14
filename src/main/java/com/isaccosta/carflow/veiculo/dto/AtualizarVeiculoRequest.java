@@ -37,5 +37,25 @@ public record AtualizarVeiculoRequest(
 
         String descricao,
 
-        Set<UUID> opcionaisIds) {
+        Set<UUID> opcionaisIds,
+
+        Long version) {
+
+    public AtualizarVeiculoRequest(
+            String marca,
+            String modelo,
+            String versao,
+            Integer anoFabricacao,
+            Integer anoModelo,
+            String cor,
+            Integer kmAtual,
+            Combustivel combustivel,
+            Cambio cambio,
+            BigDecimal precoCompra,
+            BigDecimal precoAnuncio,
+            String descricao,
+            Set<UUID> opcionaisIds) {
+        this(marca, modelo, versao, anoFabricacao, anoModelo, cor, kmAtual, combustivel, cambio,
+                precoCompra, precoAnuncio, descricao, opcionaisIds, null);
+    }
 }

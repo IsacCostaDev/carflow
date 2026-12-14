@@ -21,6 +21,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.transaction.PlatformTransactionManager;
 
 import java.math.BigDecimal;
@@ -75,6 +76,10 @@ class VeiculoServiceTest {
     }
 
     private Veiculo buildVeiculoMock() {
+        return buildVeiculoMock(StatusVeiculo.EM_PREPARACAO);
+    }
+
+    private Veiculo buildVeiculoMock(StatusVeiculo status) {
         return Veiculo.builder()
                 .id(UUID.randomUUID())
                 .lojaId(UUID.randomUUID())
@@ -91,7 +96,7 @@ class VeiculoServiceTest {
                 .cambio(Cambio.AUTOMATICO)
                 .precoCompra(new BigDecimal("120000.00"))
                 .precoAnuncio(new BigDecimal("135000.00"))
-                .status(StatusVeiculo.EM_PREPARACAO)
+                .status(status)
                 .version(0L)
                 .createdAt(Instant.now())
                 .updatedAt(Instant.now())
@@ -183,8 +188,7 @@ class VeiculoServiceTest {
     @DisplayName("Deve lançar exceção ao tentar transição de status inválida no service")
     void shouldThrowExceptionWhenStatusTransitionIsInvalid() {
         UUID id = UUID.randomUUID();
-        Veiculo veiculo = buildVeiculoMock();
-        veiculo.setStatus(StatusVeiculo.RESERVADO);
+        Veiculo veiculo = buildVeiculoMock(StatusVeiculo.RESERVADO);
         when(veiculoRepository.findWithOpcionaisById(id)).thenReturn(Optional.of(veiculo));
 
         assertThatThrownBy(() -> veiculoService.atualizarStatus(id, StatusVeiculo.EM_PREPARACAO))
@@ -211,8 +215,7 @@ class VeiculoServiceTest {
     @DisplayName("Deve bloquear edição de veículo já vendido")
     void shouldBlockUpdateWhenVehicleIsSold() {
         UUID id = UUID.randomUUID();
-        Veiculo vendido = buildVeiculoMock();
-        vendido.setStatus(StatusVeiculo.VENDIDO);
+        Veiculo vendido = buildVeiculoMock(StatusVeiculo.VENDIDO);
         when(veiculoRepository.findWithOpcionaisById(id)).thenReturn(Optional.of(vendido));
 
         AtualizarVeiculoRequest request = new AtualizarVeiculoRequest(
@@ -223,6 +226,23 @@ class VeiculoServiceTest {
         assertThatThrownBy(() -> veiculoService.atualizar(id, request))
                 .isInstanceOf(RegraNegocioException.class)
                 .hasMessageContaining("já vendido");
+    }
+
+    @Test
+    @DisplayName("Deve lançar ObjectOptimisticLockingFailureException quando version no PUT estiver desatualizada")
+    void shouldRejectStaleVersionOnUpdate() {
+        UUID id = UUID.randomUUID();
+        Veiculo veiculo = buildVeiculoMock(StatusVeiculo.DISPONIVEL); // version = 0L
+        when(veiculoRepository.findWithOpcionaisById(id)).thenReturn(Optional.of(veiculo));
+
+        AtualizarVeiculoRequest requestDesatualizado = new AtualizarVeiculoRequest(
+                "Toyota", "Corolla", "Altis", 2023, 2024, "Preto", 20000,
+                Combustivel.FLEX, Cambio.AUTOMATICO,
+                new BigDecimal("120000.00"), new BigDecimal("140000.00"), "Atualizado", Set.of(), 99L);
+
+        assertThatThrownBy(() -> veiculoService.atualizar(id, requestDesatualizado))
+                .isInstanceOf(ObjectOptimisticLockingFailureException.class);
+        verify(veiculoRepository, never()).save(any());
     }
 
     @Test
@@ -243,9 +263,9 @@ class VeiculoServiceTest {
     @DisplayName("Deve listar catálogo com o tenant da loja ativo durante a consulta e restaurá-lo no final")
     void shouldListPublicCatalogAndCleanTenantContext() {
         UUID lojaId = UUID.randomUUID();
-        Veiculo veiculoDisponivel = buildVeiculoMock();
-        veiculoDisponivel.setStatus(StatusVeiculo.DISPONIVEL);
+        Veiculo veiculoDisponivel = buildVeiculoMock(StatusVeiculo.DISPONIVEL);
 
+        when(lojaRepository.existsByIdAndAtivoTrue(lojaId)).thenReturn(true);
         Page<Veiculo> paginaMock = new PageImpl<>(List.of(veiculoDisponivel));
         when(veiculoRepository.findAll(any(Specification.class), any(Pageable.class))).thenAnswer(invocation -> {
             // Durante a consulta, o tenant DEVE ser o da loja do catálogo
@@ -260,5 +280,16 @@ class VeiculoServiceTest {
 
         // Regra de segurança crítica: o TenantContext DEVE estar limpo após a execução!
         assertThat(TenantContext.getTenantId()).isNull();
+    }
+
+    @Test
+    @DisplayName("Deve retornar 404 (RecursoNaoEncontradoException) no catálogo por UUID de loja inativa")
+    void shouldRejectInactiveStoreInPublicCatalog() {
+        UUID lojaInativaId = UUID.randomUUID();
+        when(lojaRepository.existsByIdAndAtivoTrue(lojaInativaId)).thenReturn(false);
+
+        assertThatThrownBy(() -> veiculoService.listarCatalogoPublico(lojaInativaId, PageRequest.of(0, 10)))
+                .isInstanceOf(RecursoNaoEncontradoException.class)
+                .hasMessageContaining("inativa");
     }
 }

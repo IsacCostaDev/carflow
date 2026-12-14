@@ -7,6 +7,7 @@ import com.isaccosta.carflow.cliente.dto.CadastroClienteRequest;
 import com.isaccosta.carflow.preparacao.CategoriaCusto;
 import com.isaccosta.carflow.preparacao.dto.CadastroCustoRequest;
 import com.isaccosta.carflow.security.LoginRateLimiter;
+import com.isaccosta.carflow.security.dto.LoginRequest;
 import com.isaccosta.carflow.security.dto.RegistrarLojaRequest;
 import com.isaccosta.carflow.tenant.Role;
 import com.isaccosta.carflow.tenant.dto.AtualizarMembroRequest;
@@ -172,11 +173,22 @@ class CarFlowEndToEndJourneyIntegrationTest {
                         "Honda", "Civic Touring", "1.5 Turbo", 2023, 2024, "Preto", 18000,
                         Combustivel.GASOLINA, Cambio.AUTOMATICO,
                         new BigDecimal("100000.00"), new BigDecimal("130000.00"),
-                        "Revisado na concessionária", Set.of(opcionalId1, opcionalId2)))))
+                        "Revisado na concessionária", Set.of(opcionalId1, opcionalId2), 0L))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.modelo").value("Civic Touring"))
                 .andExpect(jsonPath("$.precoAnuncio").value(130000.00))
                 .andExpect(jsonPath("$.opcionais.length()").value(2));
+
+        // 5.1 Tentar editar novamente enviando version antiga (0L) -> 409 Conflict (anti Lost Update)
+        mockMvc.perform(put("/api/v1/veiculos/{id}", veiculo1Id)
+                .header("Authorization", "Bearer " + tokenDono)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new AtualizarVeiculoRequest(
+                        "Honda", "Civic Conflito", "1.5 Turbo", 2023, 2024, "Azul", 18000,
+                        Combustivel.GASOLINA, Cambio.AUTOMATICO,
+                        new BigDecimal("100000.00"), new BigDecimal("120000.00"),
+                        "Aba antiga", Set.of(opcionalId1), 0L))))
+                .andExpect(status().isConflict());
 
         atualizarStatus(tokenDono, veiculo1Id, StatusVeiculo.DISPONIVEL);
         atualizarStatus(tokenDono, veiculo2Id, StatusVeiculo.DISPONIVEL);
@@ -284,6 +296,52 @@ class CarFlowEndToEndJourneyIntegrationTest {
                 .andExpect(jsonPath("$[0].faturamentoTotal").value(128000.00))
                 .andExpect(jsonPath("$[1].vendedorNome").value("Carlos Dono"))
                 .andExpect(jsonPath("$[1].faturamentoTotal").value(66000.00));
+
+        // 12. Fluxo seguro de Convite de Equipe (V8): segunda loja convida Marina (conta global existente)
+        String loja2Json = mockMvc.perform(post("/api/v1/auth/registrar-loja")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new RegistrarLojaRequest(
+                        "Segunda Loja Ltda", "Segunda Loja", "98765432000188", "11988887777",
+                        "segunda-loja", "Roberto Dono", "roberto@segundaloja.com", "SenhaForte@2026"))))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+
+        String tokenDono2 = objectMapper.readTree(loja2Json).get("accessToken").asText();
+
+        // Convidar e-mail já existente NÃO vaza nome real nem usuarioId e exige aceite explícito
+        String conviteRespJson = mockMvc.perform(post("/api/v1/equipe")
+                .header("Authorization", "Bearer " + tokenDono2)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new CadastrarMembroRequest(
+                        "Nome Chutado", "marina@autoprime.com", null, Role.GERENTE))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.statusVinculo").value("CONVITE_PENDENTE"))
+                .andExpect(jsonPath("$.usuarioId").doesNotExist())
+                .andExpect(jsonPath("$.nome").value("Nome Chutado"))
+                .andReturn().getResponse().getContentAsString();
+
+        UUID conviteId = UUID.fromString(objectMapper.readTree(conviteRespJson).get("membroId").asText());
+
+        // Marina loga na conta dela, vê o convite e aceita explicitamente
+        String marinaLoginJson = mockMvc.perform(post("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new LoginRequest("marina@autoprime.com", "SenhaVendedora@1"))))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        String tokenMarina = objectMapper.readTree(marinaLoginJson).get("accessToken").asText();
+
+        mockMvc.perform(get("/api/v1/auth/convites")
+                .header("Authorization", "Bearer " + tokenMarina))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].lojaNomeFantasia").value("Segunda Loja"));
+
+        mockMvc.perform(post("/api/v1/auth/convites/{id}/aceitar", conviteId)
+                .header("Authorization", "Bearer " + tokenMarina))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.statusVinculo").value("ATIVO"))
+                .andExpect(jsonPath("$.role").value("GERENTE"));
     }
 
     private UUID cadastrarVeiculo(

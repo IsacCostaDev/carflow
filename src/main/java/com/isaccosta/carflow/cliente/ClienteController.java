@@ -3,6 +3,7 @@ package com.isaccosta.carflow.cliente;
 import com.isaccosta.carflow.cliente.dto.AtualizarClienteRequest;
 import com.isaccosta.carflow.cliente.dto.CadastroClienteRequest;
 import com.isaccosta.carflow.cliente.dto.ClienteResponse;
+import com.isaccosta.carflow.common.util.PageableValidator;
 
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -20,6 +21,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import org.springframework.security.access.prepost.PreAuthorize;
 
 import java.net.URI;
+import java.util.Set;
 import java.util.UUID;
 
 @RestController
@@ -27,6 +29,8 @@ import java.util.UUID;
 @Tag(name = "Clientes", description = "Cadastro e consulta de compradores da loja")
 @PreAuthorize("hasAnyRole('DONO', 'GERENTE', 'VENDEDOR')")
 public class ClienteController {
+
+    private static final Set<String> SORT_CAMPOS_CLIENTE = Set.of("nome", "createdAt", "updatedAt");
 
     private final ClienteService clienteService;
 
@@ -46,6 +50,7 @@ public class ClienteController {
 
     @GetMapping
     public ResponseEntity<Page<ClienteResponse>> listar(Pageable pageable) {
+        PageableValidator.validateSort(pageable, SORT_CAMPOS_CLIENTE);
         return ResponseEntity.ok(clienteService.listar(pageable));
     }
 

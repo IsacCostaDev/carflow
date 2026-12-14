@@ -45,6 +45,7 @@ public class Veiculo {
     private UUID id;
 
     @TenantId
+    @Setter(AccessLevel.NONE)
     @Column(name = "loja_id", nullable = false, updatable = false)
     private UUID lojaId;
 
@@ -91,6 +92,7 @@ public class Veiculo {
     private BigDecimal precoAnuncio;
 
     @Builder.Default
+    @Setter(AccessLevel.NONE)
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 30)
     private StatusVeiculo status = StatusVeiculo.EM_PREPARACAO;
@@ -99,6 +101,7 @@ public class Veiculo {
     private String descricao;
 
     @Version
+    @Setter(AccessLevel.NONE)
     @Column(name = "version", nullable = false)
     private Long version;
 
@@ -108,9 +111,11 @@ public class Veiculo {
     @JoinTable(name = "veiculo_opcionais", joinColumns = @JoinColumn(name = "veiculo_id"), inverseJoinColumns = @JoinColumn(name = "opcional_id"))
     private Set<Opcional> opcionais = new HashSet<>();
 
+    @Setter(AccessLevel.NONE)
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    @Setter(AccessLevel.NONE)
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 

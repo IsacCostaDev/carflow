@@ -119,7 +119,7 @@ class AuthServiceTest {
         assertThat(response.roleAtual()).isEqualTo(Role.DONO);
         assertThat(response.lojas()).hasSize(1);
         verify(refreshTokenRepository).save(any(RefreshToken.class));
-        verify(loginRateLimiter).recordSuccess("isac@carflow.com");
+        verify(loginRateLimiter).recordSuccess(LoginRateLimiter.key("local", "isac@carflow.com"));
     }
 
     @Test
@@ -137,7 +137,7 @@ class AuthServiceTest {
         assertThatThrownBy(() -> authService.login(request))
                 .isInstanceOf(BadCredentialsException.class)
                 .hasMessage("Credenciais inválidas");
-        verify(loginRateLimiter).recordFailure("isac@carflow.com");
+        verify(loginRateLimiter).recordFailure(LoginRateLimiter.key("local", "isac@carflow.com"));
     }
 
     @Test
@@ -153,7 +153,7 @@ class AuthServiceTest {
         assertThatThrownBy(() -> authService.login(request))
                 .isInstanceOf(BadCredentialsException.class)
                 .hasMessage("Credenciais inválidas");
-        verify(loginRateLimiter).recordFailure("isac@carflow.com");
+        verify(loginRateLimiter).recordFailure(LoginRateLimiter.key("local", "isac@carflow.com"));
     }
 
     @Test

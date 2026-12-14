@@ -59,6 +59,14 @@ public class AuthService {
 
     @Transactional
     public AuthResponse registrarLoja(RegistrarLojaRequest request) {
+        return registrarLoja(request, "local");
+    }
+
+    @Transactional
+    public AuthResponse registrarLoja(RegistrarLojaRequest request, String clientIp) {
+        String rateLimitKey = LoginRateLimiter.key(clientIp, request.emailResponsavel());
+        loginRateLimiter.checkAllowed(rateLimitKey);
+
         if (lojaRepository.existsByCnpj(request.cnpj())) {
             throw new RecursoDuplicadoException("Já existe uma loja cadastrada com o CNPJ: %s".formatted(request.cnpj()));
         }
@@ -68,10 +76,13 @@ public class AuthService {
 
         Usuario responsavel = usuarioRepository.findByEmailIgnoreCase(request.emailResponsavel())
                 .map(existente -> {
-                    if (!existente.isAtivo() || !passwordEncoder.matches(request.senhaResponsavel(), existente.getSenhaHash())) {
+                    if (!existente.isAtivo()
+                            || !passwordEncoder.matches(request.senhaResponsavel(), existente.getSenhaHash())) {
+                        loginRateLimiter.recordFailure(rateLimitKey);
                         throw new RecursoDuplicadoException(
                                 "Já existe uma conta cadastrada com este e-mail. Para abrir uma nova filial, informe a senha atual da conta.");
                     }
+                    loginRateLimiter.recordSuccess(rateLimitKey);
                     return existente;
                 })
                 .orElseGet(() -> usuarioRepository.save(Usuario.builder()
@@ -100,27 +111,33 @@ public class AuthService {
 
     @Transactional(noRollbackFor = BadCredentialsException.class)
     public AuthResponse login(LoginRequest request) {
+        return login(request, "local");
+    }
+
+    @Transactional(noRollbackFor = BadCredentialsException.class)
+    public AuthResponse login(LoginRequest request, String clientIp) {
         String emailNormalizado = request.email().trim().toLowerCase();
-        loginRateLimiter.checkAllowed(emailNormalizado);
+        String rateLimitKey = LoginRateLimiter.key(clientIp, emailNormalizado);
+        loginRateLimiter.checkAllowed(rateLimitKey);
 
         Usuario usuario = usuarioRepository.findByEmailIgnoreCase(emailNormalizado)
                 .orElseThrow(() -> {
-                    loginRateLimiter.recordFailure(emailNormalizado);
+                    loginRateLimiter.recordFailure(rateLimitKey);
                     return new BadCredentialsException("Credenciais inválidas");
                 });
 
         if (!usuario.isAtivo() || !passwordEncoder.matches(request.senha(), usuario.getSenhaHash())) {
-            loginRateLimiter.recordFailure(emailNormalizado);
+            loginRateLimiter.recordFailure(rateLimitKey);
             throw new BadCredentialsException("Credenciais inválidas");
         }
 
         List<LojaMembro> vinculosAtivos = lojaMembroRepository.findActiveMembershipsByUsuarioId(usuario.getId());
         if (vinculosAtivos.isEmpty()) {
-            loginRateLimiter.recordFailure(emailNormalizado);
+            loginRateLimiter.recordFailure(rateLimitKey);
             throw new BadCredentialsException("Credenciais inválidas");
         }
 
-        loginRateLimiter.recordSuccess(emailNormalizado);
+        loginRateLimiter.recordSuccess(rateLimitKey);
         LojaMembro membroPrincipal = vinculosAtivos.getFirst();
         return emitSession(usuario, membroPrincipal, vinculosAtivos, IdGenerator.v7());
     }
@@ -146,7 +163,8 @@ public class AuthService {
                 .orElseThrow(() -> new BadCredentialsException("Refresh token inválido ou expirado"));
 
         String tokenHash = TokenHashUtil.sha256Hex(request.refreshToken());
-        RefreshToken storedToken = refreshTokenRepository.findByTokenHash(tokenHash)
+        // SELECT ... FOR UPDATE serializa chamadas concorrentes com o mesmo token no PostgreSQL
+        RefreshToken storedToken = refreshTokenRepository.findByTokenHashForUpdate(tokenHash)
                 .orElseThrow(() -> new BadCredentialsException("Refresh token não reconhecido ou expirado"));
 
         if (storedToken.isRevoked()) {
@@ -178,7 +196,7 @@ public class AuthService {
     @Transactional
     public void logout(RefreshTokenRequest request) {
         String tokenHash = TokenHashUtil.sha256Hex(request.refreshToken());
-        refreshTokenRepository.findByTokenHash(tokenHash)
+        refreshTokenRepository.findByTokenHashForUpdate(tokenHash)
                 .ifPresent(token -> refreshTokenRepository.revokeAllByFamilyId(token.getFamilyId()));
     }
 

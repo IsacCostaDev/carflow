@@ -23,6 +23,7 @@ COPY --from=builder /app/target/*.jar app.jar
 RUN chown -R carflow:carflow /app
 
 USER carflow
+ENV SPRING_PROFILES_ACTIVE=prod
 EXPOSE 8080
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \

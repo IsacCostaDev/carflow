@@ -14,4 +14,6 @@ public interface LojaRepository extends JpaRepository<Loja, UUID> {
     boolean existsByCnpj(String cnpj);
 
     boolean existsBySlug(String slug);
+
+    boolean existsByIdAndAtivoTrue(UUID id);
 }

@@ -1,5 +1,6 @@
 package com.isaccosta.carflow.veiculo;
 
+import com.isaccosta.carflow.common.util.PageableValidator;
 import com.isaccosta.carflow.veiculo.dto.AtualizarStatusVeiculoRequest;
 import com.isaccosta.carflow.veiculo.dto.AtualizarVeiculoRequest;
 import com.isaccosta.carflow.veiculo.dto.CadastroVeiculoRequest;
@@ -26,12 +27,19 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.math.BigDecimal;
 import java.net.URI;
+import java.util.Set;
 import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/veiculos")
 @Tag(name = "Veículos & Estoque", description = "Cadastro, edição, filtros dinâmicos e ciclo de vida dos veículos da loja")
 public class VeiculoController {
+
+    private static final Set<String> SORT_CAMPOS_VENDEDOR = Set.of(
+            "marca", "modelo", "anoFabricacao", "anoModelo", "kmAtual", "precoAnuncio", "status", "createdAt", "updatedAt");
+
+    private static final Set<String> SORT_CAMPOS_GESTAO = Set.of(
+            "marca", "modelo", "anoFabricacao", "anoModelo", "kmAtual", "precoCompra", "precoAnuncio", "status", "createdAt", "updatedAt");
 
     private final VeiculoService veiculoService;
 
@@ -72,9 +80,12 @@ public class VeiculoController {
             @RequestParam(required = false) Cambio cambio,
             Pageable pageable,
             Authentication authentication) {
+        boolean gestor = podeVerCusto(authentication);
+        PageableValidator.validateSort(pageable, gestor ? SORT_CAMPOS_GESTAO : SORT_CAMPOS_VENDEDOR);
+
         VeiculoFiltro filtro = new VeiculoFiltro(status, marca, modelo, anoMin, precoMax, combustivel, cambio);
         Page<VeiculoResponse> pagina = veiculoService.listarEstoque(filtro, pageable);
-        return ResponseEntity.ok(podeVerCusto(authentication)
+        return ResponseEntity.ok(gestor
                 ? pagina
                 : pagina.map(VeiculoResponse::ocultarDadosSensiveis));
     }

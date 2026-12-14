@@ -9,6 +9,8 @@ import java.util.List;
 
 public final class VeiculoSpecification {
 
+    private static final char LIKE_ESCAPE_CHAR = '\\';
+
     private VeiculoSpecification() {
     }
 
@@ -24,10 +26,16 @@ public final class VeiculoSpecification {
                 predicates.add(cb.equal(root.get("status"), filtro.status()));
             }
             if (filtro.marca() != null && !filtro.marca().isBlank()) {
-                predicates.add(cb.like(cb.lower(root.get("marca")), "%" + filtro.marca().trim().toLowerCase() + "%"));
+                predicates.add(cb.like(
+                        cb.lower(root.get("marca")),
+                        "%" + escapeLike(filtro.marca().trim().toLowerCase()) + "%",
+                        LIKE_ESCAPE_CHAR));
             }
             if (filtro.modelo() != null && !filtro.modelo().isBlank()) {
-                predicates.add(cb.like(cb.lower(root.get("modelo")), "%" + filtro.modelo().trim().toLowerCase() + "%"));
+                predicates.add(cb.like(
+                        cb.lower(root.get("modelo")),
+                        "%" + escapeLike(filtro.modelo().trim().toLowerCase()) + "%",
+                        LIKE_ESCAPE_CHAR));
             }
             if (filtro.anoMin() != null) {
                 predicates.add(cb.greaterThanOrEqualTo(root.get("anoModelo"), filtro.anoMin()));
@@ -44,5 +52,12 @@ public final class VeiculoSpecification {
 
             return cb.and(predicates.toArray(Predicate[]::new));
         };
+    }
+
+    private static String escapeLike(String value) {
+        return value
+                .replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_");
     }
 }

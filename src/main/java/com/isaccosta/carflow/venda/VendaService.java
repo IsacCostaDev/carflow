@@ -35,6 +35,8 @@ public class VendaService {
 
     static final ZoneId ZONA_CONTABIL = ZoneId.of("America/Sao_Paulo");
     private static final long MAX_DIAS_PERIODO = 366L;
+    private static final int ANO_MINIMO = 2000;
+    private static final int ANO_MAXIMO = 2100;
 
     private final VendaRepository vendaRepository;
     private final VeiculoRepository veiculoRepository;
@@ -137,9 +139,7 @@ public class VendaService {
 
     @Transactional(readOnly = true)
     public DreResponse obterDreMensal(int ano, int mes) {
-        if (mes < 1 || mes > 12) {
-            throw new ParametroInvalidoException("O mês deve estar entre 1 e 12.");
-        }
+        validarAnoMes(ano, mes);
 
         YearMonth periodo = YearMonth.of(ano, mes);
         Instant inicio = periodo.atDay(1).atStartOfDay(ZONA_CONTABIL).toInstant();
@@ -155,14 +155,22 @@ public class VendaService {
 
     @Transactional(readOnly = true)
     public List<RankingVendedorResponse> obterRankingVendedores(int ano, int mes) {
-        if (mes < 1 || mes > 12) {
-            throw new ParametroInvalidoException("O mês deve estar entre 1 e 12.");
-        }
+        validarAnoMes(ano, mes);
 
         YearMonth periodo = YearMonth.of(ano, mes);
         Instant inicio = periodo.atDay(1).atStartOfDay(ZONA_CONTABIL).toInstant();
         Instant fim = periodo.plusMonths(1).atDay(1).atStartOfDay(ZONA_CONTABIL).toInstant();
 
         return vendaRepository.calcularRankingVendedores(inicio, fim);
+    }
+
+    private void validarAnoMes(int ano, int mes) {
+        if (ano < ANO_MINIMO || ano > ANO_MAXIMO) {
+            throw new ParametroInvalidoException(
+                    "O ano deve estar entre %d e %d.".formatted(ANO_MINIMO, ANO_MAXIMO));
+        }
+        if (mes < 1 || mes > 12) {
+            throw new ParametroInvalidoException("O mês deve estar entre 1 e 12.");
+        }
     }
 }

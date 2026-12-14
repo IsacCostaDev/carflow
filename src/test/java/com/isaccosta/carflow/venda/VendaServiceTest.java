@@ -230,4 +230,16 @@ class VendaServiceTest {
 
         verify(vendaRepository, never()).findAllByPeriodo(any(), any());
     }
+
+    @Test
+    @DisplayName("Deve rejeitar ano fora da faixa válida (2000-2100) no DRE e ranking")
+    void shouldRejectOutOfRangeYearInDreAndRanking() {
+        assertThatThrownBy(() -> vendaService.obterDreMensal(999999, 3))
+                .isInstanceOf(ParametroInvalidoException.class)
+                .hasMessageContaining("2000 e 2100");
+
+        assertThatThrownBy(() -> vendaService.obterRankingVendedores(1999, 3))
+                .isInstanceOf(ParametroInvalidoException.class)
+                .hasMessageContaining("2000 e 2100");
+    }
 }

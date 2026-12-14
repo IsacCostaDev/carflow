@@ -131,6 +131,25 @@ class CatalogoIntegrationTest {
                 .andExpect(jsonPath("$.content[0].modelo").value("Gol"));
     }
 
+    @Test
+    @DisplayName("Catálogo público deve bloquear ordenação por precoCompra/chassi (400) e loja inativa (404)")
+    void catalogoPublicoDeveBloquearSortSigilosoELojaInativa() throws Exception {
+        mockMvc.perform(get("/api/v1/catalogo/{lojaId}", lojaA.getId())
+                .param("sort", "precoCompra,asc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Campo de ordenação não permitido: precoCompra"));
+
+        mockMvc.perform(get("/api/v1/catalogo/{lojaId}", lojaA.getId())
+                .param("sort", "campoInexistente,asc"))
+                .andExpect(status().isBadRequest());
+
+        lojaA.setAtivo(false);
+        lojaRepository.saveAndFlush(lojaA);
+
+        mockMvc.perform(get("/api/v1/catalogo/{lojaId}", lojaA.getId()))
+                .andExpect(status().isNotFound());
+    }
+
     private void salvarVeiculo(Loja loja, String modelo, String placa, String chassi, StatusVeiculo status) {
         veiculoRepository.save(Veiculo.builder()
                 .lojaId(loja.getId())

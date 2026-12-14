@@ -14,6 +14,7 @@ import com.isaccosta.carflow.veiculo.dto.VeiculoFiltro;
 import com.isaccosta.carflow.veiculo.dto.VeiculoResponse;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -104,6 +105,10 @@ public class VeiculoService {
             throw new RegraNegocioException("Não é permitido editar dados de um veículo já vendido.");
         }
 
+        if (request.version() != null && !request.version().equals(veiculo.getVersion())) {
+            throw new ObjectOptimisticLockingFailureException(Veiculo.class, id);
+        }
+
         veiculo.setMarca(request.marca().trim());
         veiculo.setModelo(request.modelo().trim());
         veiculo.setVersao(request.versao() != null ? request.versao().trim() : null);
@@ -167,12 +172,10 @@ public class VeiculoService {
     }
 
     public Page<CatalogoPublicoResponse> listarCatalogoPublico(UUID lojaId, VeiculoFiltro filtro, Pageable pageable) {
-        VeiculoFiltro filtroDisponivel = (filtro != null ? filtro : VeiculoFiltro.vazio())
-                .comStatus(StatusVeiculo.DISPONIVEL);
-
-        return TenantContext.callAs(lojaId, () -> readOnlyTransaction.execute(status -> veiculoRepository
-                .findAll(VeiculoSpecification.comFiltro(filtroDisponivel), pageable)
-                .map(CatalogoPublicoResponse::fromEntity)));
+        if (!lojaRepository.existsByIdAndAtivoTrue(lojaId)) {
+            throw new RecursoNaoEncontradoException("Loja não encontrada ou inativa.");
+        }
+        return buscarVeiculosPublicosDaLoja(lojaId, filtro, pageable);
     }
 
     public Page<CatalogoPublicoResponse> listarCatalogoPublicoPorSlug(String slug, VeiculoFiltro filtro,
@@ -182,7 +185,19 @@ public class VeiculoService {
                 .orElseThrow(() -> new RecursoNaoEncontradoException(
                         "Loja não encontrada para o slug informado: %s".formatted(slug)));
 
-        return listarCatalogoPublico(loja.getId(), filtro, pageable);
+        return buscarVeiculosPublicosDaLoja(loja.getId(), filtro, pageable);
+    }
+
+    private Page<CatalogoPublicoResponse> buscarVeiculosPublicosDaLoja(
+            UUID lojaId,
+            VeiculoFiltro filtro,
+            Pageable pageable) {
+        VeiculoFiltro filtroDisponivel = (filtro != null ? filtro : VeiculoFiltro.vazio())
+                .comStatus(StatusVeiculo.DISPONIVEL);
+
+        return TenantContext.callAs(lojaId, () -> readOnlyTransaction.execute(status -> veiculoRepository
+                .findAll(VeiculoSpecification.comFiltro(filtroDisponivel), pageable)
+                .map(CatalogoPublicoResponse::fromEntity)));
     }
 
     private Set<Opcional> resolverOpcionais(Set<UUID> opcionaisIds) {

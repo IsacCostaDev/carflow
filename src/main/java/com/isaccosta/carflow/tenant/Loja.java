@@ -79,7 +79,7 @@ public class Loja {
             return true;
         if (!(o instanceof Loja other))
             return false;
-        return id != null && Objects.equals(id, other.id);
+        return getId() != null && Objects.equals(getId(), other.getId());
     }
 
     @Override

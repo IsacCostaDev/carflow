@@ -1,6 +1,12 @@
 package com.isaccosta.carflow.veiculo;
 
+import com.isaccosta.carflow.common.exception.ParametroInvalidoException;
+import com.isaccosta.carflow.common.exception.RecursoDuplicadoException;
+import com.isaccosta.carflow.common.exception.RecursoNaoEncontradoException;
+import com.isaccosta.carflow.common.exception.RegraNegocioException;
+import com.isaccosta.carflow.tenant.LojaRepository;
 import com.isaccosta.carflow.tenant.TenantContext;
+import com.isaccosta.carflow.veiculo.dto.AtualizarVeiculoRequest;
 import com.isaccosta.carflow.veiculo.dto.CadastroVeiculoRequest;
 import com.isaccosta.carflow.veiculo.dto.CatalogoPublicoResponse;
 import com.isaccosta.carflow.veiculo.dto.VeiculoResponse;
@@ -13,6 +19,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.transaction.PlatformTransactionManager;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -24,7 +33,6 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -37,6 +45,12 @@ class VeiculoServiceTest {
 
     @Mock
     private OpcionalRepository opcionalRepository;
+
+    @Mock
+    private LojaRepository lojaRepository;
+
+    @Mock
+    private PlatformTransactionManager transactionManager;
 
     @InjectMocks
     private VeiculoService veiculoService;
@@ -88,10 +102,12 @@ class VeiculoServiceTest {
     @DisplayName("Deve cadastrar veículo com sucesso normalizando placa e chassi para maiúsculas")
     void shouldRegisterVehicleSuccessfullyWithNormalizedPlacaAndChassi() {
         CadastroVeiculoRequest request = buildRequestValido();
+        UUID opcionalId = request.opcionaisIds().iterator().next();
+        Opcional opcionalMock = Opcional.builder().id(opcionalId).nome("Teto Solar").build();
 
         when(veiculoRepository.existsByPlaca("BRA2E19")).thenReturn(false);
         when(veiculoRepository.existsByChassi("9BRBL42E0P0123456")).thenReturn(false);
-        when(opcionalRepository.findAllById(any())).thenReturn(List.of());
+        when(opcionalRepository.findAllById(request.opcionaisIds())).thenReturn(List.of(opcionalMock));
         when(veiculoRepository.save(any(Veiculo.class))).thenAnswer(invocation -> {
             Veiculo v = invocation.getArgument(0);
             v.setId(UUID.randomUUID());
@@ -114,7 +130,7 @@ class VeiculoServiceTest {
         when(veiculoRepository.existsByPlaca("BRA2E19")).thenReturn(true);
 
         assertThatThrownBy(() -> veiculoService.cadastrar(request))
-                .isInstanceOf(IllegalArgumentException.class)
+                .isInstanceOf(RecursoDuplicadoException.class)
                 .hasMessageContaining("Já existe um veículo cadastrado com a placa: BRA2E19");
 
         verify(veiculoRepository, never()).save(any());
@@ -128,8 +144,23 @@ class VeiculoServiceTest {
         when(veiculoRepository.existsByChassi("9BRBL42E0P0123456")).thenReturn(true);
 
         assertThatThrownBy(() -> veiculoService.cadastrar(request))
-                .isInstanceOf(IllegalArgumentException.class)
+                .isInstanceOf(RecursoDuplicadoException.class)
                 .hasMessageContaining("Já existe um veículo cadastrado com o chassi: 9BRBL42E0P0123456");
+
+        verify(veiculoRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Deve lançar RecursoNaoEncontradoException se algum opcionalId informado não existir")
+    void shouldThrowNotFoundWhenOpcionalIdDoesNotExist() {
+        CadastroVeiculoRequest request = buildRequestValido();
+        when(veiculoRepository.existsByPlaca("BRA2E19")).thenReturn(false);
+        when(veiculoRepository.existsByChassi("9BRBL42E0P0123456")).thenReturn(false);
+        when(opcionalRepository.findAllById(request.opcionaisIds())).thenReturn(List.of());
+
+        assertThatThrownBy(() -> veiculoService.cadastrar(request))
+                .isInstanceOf(RecursoNaoEncontradoException.class)
+                .hasMessageContaining("opcionais");
 
         verify(veiculoRepository, never()).save(any());
     }
@@ -152,25 +183,75 @@ class VeiculoServiceTest {
     @DisplayName("Deve lançar exceção ao tentar transição de status inválida no service")
     void shouldThrowExceptionWhenStatusTransitionIsInvalid() {
         UUID id = UUID.randomUUID();
-        Veiculo veiculo = buildVeiculoMock(); // EM_PREPARACAO
+        Veiculo veiculo = buildVeiculoMock();
+        veiculo.setStatus(StatusVeiculo.RESERVADO);
         when(veiculoRepository.findWithOpcionaisById(id)).thenReturn(Optional.of(veiculo));
 
-        assertThatThrownBy(() -> veiculoService.atualizarStatus(id, StatusVeiculo.VENDIDO))
-                .isInstanceOf(IllegalStateException.class)
+        assertThatThrownBy(() -> veiculoService.atualizarStatus(id, StatusVeiculo.EM_PREPARACAO))
+                .isInstanceOf(RegraNegocioException.class)
                 .hasMessageContaining("Transição de status inválida");
 
         verify(veiculoRepository, never()).save(any());
     }
 
     @Test
-    @DisplayName("Deve listar catálogo público com status DISPONIVEL e limpar TenantContext no final")
+    @DisplayName("Deve bloquear alteração manual para VENDIDO fora do fluxo de venda")
+    void shouldBlockManualTransitionToVendido() {
+        UUID id = UUID.randomUUID();
+
+        assertThatThrownBy(() -> veiculoService.atualizarStatus(id, StatusVeiculo.VENDIDO))
+                .isInstanceOf(RegraNegocioException.class)
+                .hasMessageContaining("registro formal de venda");
+
+        verify(veiculoRepository, never()).findWithOpcionaisById(any());
+        verify(veiculoRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Deve bloquear edição de veículo já vendido")
+    void shouldBlockUpdateWhenVehicleIsSold() {
+        UUID id = UUID.randomUUID();
+        Veiculo vendido = buildVeiculoMock();
+        vendido.setStatus(StatusVeiculo.VENDIDO);
+        when(veiculoRepository.findWithOpcionaisById(id)).thenReturn(Optional.of(vendido));
+
+        AtualizarVeiculoRequest request = new AtualizarVeiculoRequest(
+                "Toyota", "Corolla", "Altis", 2023, 2024, "Preto", 20000,
+                Combustivel.FLEX, Cambio.AUTOMATICO,
+                new BigDecimal("120000.00"), new BigDecimal("140000.00"), "Atualizado", Set.of());
+
+        assertThatThrownBy(() -> veiculoService.atualizar(id, request))
+                .isInstanceOf(RegraNegocioException.class)
+                .hasMessageContaining("já vendido");
+    }
+
+    @Test
+    @DisplayName("Deve rejeitar cadastro quando anoModelo for anterior a anoFabricacao")
+    void shouldRejectWhenAnoModeloBeforeAnoFabricacao() {
+        CadastroVeiculoRequest request = new CadastroVeiculoRequest(
+                "Toyota", "Corolla", null, 2025, 2024, "BRA2E19", "9BRBL42E0P0123456",
+                "Prata", 0, Combustivel.FLEX, Cambio.AUTOMATICO,
+                new BigDecimal("120000.00"), new BigDecimal("135000.00"), null, Set.of());
+
+        assertThatThrownBy(() -> veiculoService.cadastrar(request))
+                .isInstanceOf(ParametroInvalidoException.class)
+                .hasMessageContaining("ano do modelo");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    @DisplayName("Deve listar catálogo com o tenant da loja ativo durante a consulta e restaurá-lo no final")
     void shouldListPublicCatalogAndCleanTenantContext() {
         UUID lojaId = UUID.randomUUID();
         Veiculo veiculoDisponivel = buildVeiculoMock();
         veiculoDisponivel.setStatus(StatusVeiculo.DISPONIVEL);
 
         Page<Veiculo> paginaMock = new PageImpl<>(List.of(veiculoDisponivel));
-        when(veiculoRepository.findByStatus(eq(StatusVeiculo.DISPONIVEL), any())).thenReturn(paginaMock);
+        when(veiculoRepository.findAll(any(Specification.class), any(Pageable.class))).thenAnswer(invocation -> {
+            // Durante a consulta, o tenant DEVE ser o da loja do catálogo
+            assertThat(TenantContext.getTenantId()).isEqualTo(lojaId);
+            return paginaMock;
+        });
 
         Page<CatalogoPublicoResponse> resultado = veiculoService.listarCatalogoPublico(lojaId, PageRequest.of(0, 10));
 

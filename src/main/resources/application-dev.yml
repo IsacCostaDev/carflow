@@ -1,0 +1,22 @@
+spring:
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/carflow_db}
+    username: ${SPRING_DATASOURCE_USERNAME:postgres}
+    password: ${SPRING_DATASOURCE_PASSWORD:postgres}
+
+  jpa:
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+        highlight_sql: true
+
+security:
+  jwt:
+    # Segredo Base64 válido (54 bytes decodificados) EXCLUSIVO para desenvolvimento e testes locais.
+    secret: ${JWT_SECRET:Y2FyZmxvdy1kZXYtb25seS1qd3Qtc2VjcmV0LWtleS0yMDI2LW1pbmltdW0tMzItYnl0ZXMh}
+
+management:
+  endpoint:
+    health:
+      show-details: always

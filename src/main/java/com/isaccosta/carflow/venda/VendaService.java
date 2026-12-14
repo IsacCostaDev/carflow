@@ -2,7 +2,11 @@ package com.isaccosta.carflow.venda;
 
 import com.isaccosta.carflow.cliente.Cliente;
 import com.isaccosta.carflow.cliente.ClienteRepository;
+import com.isaccosta.carflow.common.exception.ParametroInvalidoException;
+import com.isaccosta.carflow.common.exception.RecursoNaoEncontradoException;
 import com.isaccosta.carflow.preparacao.CustoPreparacaoRepository;
+import com.isaccosta.carflow.tenant.LojaMembroRepository;
+import com.isaccosta.carflow.tenant.TenantContext;
 import com.isaccosta.carflow.tenant.Usuario;
 import com.isaccosta.carflow.tenant.UsuarioRepository;
 import com.isaccosta.carflow.veiculo.StatusVeiculo;
@@ -10,8 +14,10 @@ import com.isaccosta.carflow.veiculo.Veiculo;
 import com.isaccosta.carflow.veiculo.VeiculoRepository;
 import com.isaccosta.carflow.venda.dto.DreAggregation;
 import com.isaccosta.carflow.venda.dto.DreResponse;
+import com.isaccosta.carflow.venda.dto.RankingVendedorResponse;
 import com.isaccosta.carflow.venda.dto.RegistrarVendaRequest;
 import com.isaccosta.carflow.venda.dto.VendaResponse;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,16 +25,22 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
-import java.time.ZoneOffset;
+import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.UUID;
 
 @Service
 public class VendaService {
+
+    static final ZoneId ZONA_CONTABIL = ZoneId.of("America/Sao_Paulo");
+    private static final long MAX_DIAS_PERIODO = 366L;
 
     private final VendaRepository vendaRepository;
     private final VeiculoRepository veiculoRepository;
     private final ClienteRepository clienteRepository;
     private final UsuarioRepository usuarioRepository;
+    private final LojaMembroRepository lojaMembroRepository;
     private final CustoPreparacaoRepository custoPreparacaoRepository;
 
     public VendaService(
@@ -36,29 +48,39 @@ public class VendaService {
             VeiculoRepository veiculoRepository,
             ClienteRepository clienteRepository,
             UsuarioRepository usuarioRepository,
+            LojaMembroRepository lojaMembroRepository,
             CustoPreparacaoRepository custoPreparacaoRepository) {
         this.vendaRepository = vendaRepository;
         this.veiculoRepository = veiculoRepository;
         this.clienteRepository = clienteRepository;
         this.usuarioRepository = usuarioRepository;
+        this.lojaMembroRepository = lojaMembroRepository;
         this.custoPreparacaoRepository = custoPreparacaoRepository;
     }
 
     @Transactional
     public VendaResponse registrarVenda(RegistrarVendaRequest request, String emailVendedor) {
         Veiculo veiculo = veiculoRepository.findById(request.veiculoId())
-                .orElseThrow(() -> new IllegalArgumentException(
+                .orElseThrow(() -> new RecursoNaoEncontradoException(
                         "Veículo não encontrado com o ID: %s".formatted(request.veiculoId())));
 
         veiculo.transitionTo(StatusVeiculo.VENDIDO);
 
         Cliente cliente = clienteRepository.findById(request.clienteId())
-                .orElseThrow(() -> new IllegalArgumentException(
+                .orElseThrow(() -> new RecursoNaoEncontradoException(
                         "Cliente não encontrado com o ID: %s".formatted(request.clienteId())));
 
-        Usuario vendedor = usuarioRepository.findByEmail(emailVendedor)
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "Vendedor não encontrado com o e-mail: %s".formatted(emailVendedor)));
+        Usuario vendedor = (request.vendedorId() != null)
+                ? usuarioRepository.findById(request.vendedorId())
+                        .orElseThrow(() -> new RecursoNaoEncontradoException(
+                                "Vendedor não encontrado com o ID: %s".formatted(request.vendedorId())))
+                : usuarioRepository.findByEmailIgnoreCase(emailVendedor)
+                        .orElseThrow(() -> new RecursoNaoEncontradoException(
+                                "Vendedor não encontrado com o e-mail: %s".formatted(emailVendedor)));
+
+        if (!lojaMembroRepository.existsByLojaIdAndUsuarioIdAndAtivoTrue(veiculo.getLojaId(), vendedor.getId())) {
+            throw new AccessDeniedException("O vendedor não possui vínculo ativo nesta loja.");
+        }
 
         BigDecimal custoCompra = veiculo.getPrecoCompra();
         BigDecimal totalPreparacao = custoPreparacaoRepository.sumValorByVeiculoId(veiculo.getId());
@@ -94,14 +116,18 @@ public class VendaService {
     @Transactional(readOnly = true)
     public List<VendaResponse> listarPorPeriodo(LocalDate dataInicio, LocalDate dataFim) {
         if (dataInicio == null || dataFim == null) {
-            throw new IllegalArgumentException("As datas de início e fim são obrigatórias.");
+            throw new ParametroInvalidoException("As datas de início e fim são obrigatórias.");
         }
         if (dataFim.isBefore(dataInicio)) {
-            throw new IllegalArgumentException("A data fim não pode ser anterior à data início.");
+            throw new ParametroInvalidoException("A data fim não pode ser anterior à data início.");
+        }
+        if (ChronoUnit.DAYS.between(dataInicio, dataFim) > MAX_DIAS_PERIODO) {
+            throw new ParametroInvalidoException(
+                    "O intervalo máximo permitido para consulta é de %d dias.".formatted(MAX_DIAS_PERIODO));
         }
 
-        Instant inicio = dataInicio.atStartOfDay(ZoneOffset.UTC).toInstant();
-        Instant fim = dataFim.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant();
+        Instant inicio = dataInicio.atStartOfDay(ZONA_CONTABIL).toInstant();
+        Instant fim = dataFim.plusDays(1).atStartOfDay(ZONA_CONTABIL).toInstant();
 
         return vendaRepository.findAllByPeriodo(inicio, fim)
                 .stream()
@@ -112,14 +138,31 @@ public class VendaService {
     @Transactional(readOnly = true)
     public DreResponse obterDreMensal(int ano, int mes) {
         if (mes < 1 || mes > 12) {
-            throw new IllegalArgumentException("O mês deve estar entre 1 e 12.");
+            throw new ParametroInvalidoException("O mês deve estar entre 1 e 12.");
         }
 
         YearMonth periodo = YearMonth.of(ano, mes);
-        Instant inicio = periodo.atDay(1).atStartOfDay(ZoneOffset.UTC).toInstant();
-        Instant fim = periodo.plusMonths(1).atDay(1).atStartOfDay(ZoneOffset.UTC).toInstant();
+        Instant inicio = periodo.atDay(1).atStartOfDay(ZONA_CONTABIL).toInstant();
+        Instant fim = periodo.plusMonths(1).atDay(1).atStartOfDay(ZONA_CONTABIL).toInstant();
 
         DreAggregation aggregation = vendaRepository.calcularDrePorPeriodo(inicio, fim);
-        return DreResponse.from(ano, mes, aggregation);
+        UUID lojaId = TenantContext.getTenantId();
+        BigDecimal tempoMedioGiro = (aggregation.quantidadeVendas() > 0 && lojaId != null)
+                ? vendaRepository.calcularTempoMedioGiroDias(lojaId, inicio, fim)
+                : BigDecimal.ZERO;
+        return DreResponse.from(ano, mes, aggregation, tempoMedioGiro);
+    }
+
+    @Transactional(readOnly = true)
+    public List<RankingVendedorResponse> obterRankingVendedores(int ano, int mes) {
+        if (mes < 1 || mes > 12) {
+            throw new ParametroInvalidoException("O mês deve estar entre 1 e 12.");
+        }
+
+        YearMonth periodo = YearMonth.of(ano, mes);
+        Instant inicio = periodo.atDay(1).atStartOfDay(ZONA_CONTABIL).toInstant();
+        Instant fim = periodo.plusMonths(1).atDay(1).atStartOfDay(ZONA_CONTABIL).toInstant();
+
+        return vendaRepository.calcularRankingVendedores(inicio, fim);
     }
 }

@@ -1,5 +1,7 @@
 package com.isaccosta.carflow.preparacao;
 
+import com.isaccosta.carflow.common.exception.RecursoNaoEncontradoException;
+import com.isaccosta.carflow.common.exception.RegraNegocioException;
 import com.isaccosta.carflow.preparacao.dto.CadastroCustoRequest;
 import com.isaccosta.carflow.preparacao.dto.CustoResponse;
 import com.isaccosta.carflow.preparacao.dto.ResumoFinanceiroVeiculoResponse;
@@ -29,10 +31,11 @@ public class CustoPreparacaoService {
     public CustoResponse adicionarCusto(UUID veiculoId, CadastroCustoRequest request) {
         Veiculo veiculo = veiculoRepository.findById(veiculoId)
                 .orElseThrow(
-                        () -> new IllegalArgumentException("Veículo não encontrado com o ID: %s".formatted(veiculoId)));
+                        () -> new RecursoNaoEncontradoException(
+                                "Veículo não encontrado com o ID: %s".formatted(veiculoId)));
 
         if (veiculo.getStatus() == StatusVeiculo.VENDIDO) {
-            throw new IllegalStateException(
+            throw new RegraNegocioException(
                     "Não é permitido lançar custos de preparação para veículo já vendido.");
         }
 
@@ -52,7 +55,7 @@ public class CustoPreparacaoService {
     @Transactional(readOnly = true)
     public List<CustoResponse> listarCustosPorVeiculo(UUID veiculoId) {
         if (!veiculoRepository.existsById(veiculoId)) {
-            throw new IllegalArgumentException("Veículo não encontrado com o ID: %s".formatted(veiculoId));
+            throw new RecursoNaoEncontradoException("Veículo não encontrado com o ID: %s".formatted(veiculoId));
         }
 
         return custoPreparacaoRepository.findByVeiculoIdOrderByDataRealizacaoDesc(veiculoId)
@@ -65,7 +68,8 @@ public class CustoPreparacaoService {
     public ResumoFinanceiroVeiculoResponse obterResumoFinanceiro(UUID veiculoId) {
         Veiculo veiculo = veiculoRepository.findById(veiculoId)
                 .orElseThrow(
-                        () -> new IllegalArgumentException("Veículo não encontrado com o ID: %s".formatted(veiculoId)));
+                        () -> new RecursoNaoEncontradoException(
+                                "Veículo não encontrado com o ID: %s".formatted(veiculoId)));
 
         BigDecimal totalPreparacao = custoPreparacaoRepository.sumValorByVeiculoId(veiculoId);
         BigDecimal custoReal = veiculo.getPrecoCompra().add(totalPreparacao);
@@ -80,5 +84,19 @@ public class CustoPreparacaoService {
                 custoReal,
                 veiculo.getPrecoAnuncio(),
                 margemProjetada);
+    }
+
+    @Transactional
+    public void removerCusto(UUID veiculoId, UUID custoId) {
+        CustoPreparacao custo = custoPreparacaoRepository.findByIdAndVeiculoId(custoId, veiculoId)
+                .orElseThrow(() -> new RecursoNaoEncontradoException(
+                        "Custo de preparação não encontrado com o ID: %s".formatted(custoId)));
+
+        if (custo.getVeiculo().getStatus() == StatusVeiculo.VENDIDO) {
+            throw new RegraNegocioException(
+                    "Não é permitido remover custos de preparação de veículo já vendido.");
+        }
+
+        custoPreparacaoRepository.delete(custo);
     }
 }

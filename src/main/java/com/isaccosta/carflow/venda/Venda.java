@@ -113,7 +113,7 @@ public class Venda {
             return true;
         if (!(o instanceof Venda other))
             return false;
-        return id != null && Objects.equals(id, other.id);
+        return getId() != null && Objects.equals(getId(), other.getId());
     }
 
     @Override

@@ -1,5 +1,6 @@
 package com.isaccosta.carflow.veiculo;
 
+import com.isaccosta.carflow.common.exception.RegraNegocioException;
 import com.isaccosta.carflow.common.util.IdGenerator;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -20,6 +21,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.TenantId;
+import org.hibernate.annotations.BatchSize;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -101,6 +103,7 @@ public class Veiculo {
     private Long version;
 
     @Builder.Default
+    @BatchSize(size = 50)
     @ManyToMany
     @JoinTable(name = "veiculo_opcionais", joinColumns = @JoinColumn(name = "veiculo_id"), inverseJoinColumns = @JoinColumn(name = "opcional_id"))
     private Set<Opcional> opcionais = new HashSet<>();
@@ -138,7 +141,7 @@ public class Veiculo {
 
     public void transitionTo(StatusVeiculo newStatus) {
         if (this.status == null || !this.status.canTransitionTo(newStatus)) {
-            throw new IllegalStateException(
+            throw new RegraNegocioException(
                     "Transição de status inválida: não é permitido alterar de %s para %s.".formatted(this.status,
                             newStatus));
         }
@@ -159,7 +162,7 @@ public class Veiculo {
             return true;
         if (!(o instanceof Veiculo other))
             return false;
-        return id != null && Objects.equals(id, other.id);
+        return getId() != null && Objects.equals(getId(), other.getId());
     }
 
     @Override
